@@ -1,0 +1,36 @@
+namespace stories.field
+
+pub struct State {
+    pub email: str = ""
+    pub wrong: bool = false
+    pub editable: bool = true
+}
+
+@derive(Eq)
+pub enum Msg { Email(str), Check }
+
+pub fn empty() -> State { State {} }
+
+pub fn error() -> State { State { email: "ana@", wrong: true } }
+
+pub fn disabled() -> State { State { email: "ana@example.com", editable: false } }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Email(text) => {
+            s.email = move text
+            s.wrong = false
+        }
+        .Check => {
+            s.wrong = !s.email.contains(".")
+            if s.wrong { cmds.focus("page/email/input") }
+        }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    kit.page(mut v) { v =>
+        app.rubro.field(mut v, "email", "Email", s.email, if s.wrong { .Error("Enter a valid email address.") } else { .Hint("We send the receipt here.") }, native.Field { placeholder: "ana@example.com", editable: s.editable }) { move text => .Email(move text) }
+        app.rubro.button(mut v, "check", "Check", .Primary, .Check)
+    }
+}

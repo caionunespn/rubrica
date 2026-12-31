@@ -1,0 +1,7 @@
+namespace kit
+
+/// Room for a component that is not a whole screen: away from the edges of the phone,
+/// and it scrolls when large letters need more than the screen.
+pub fn page<Msg>(mut v: native.View<Msg>, body: |mut native.View<Msg>| -> ()) {
+    v.scroll("page", native.Style { flex: 1.0, padding_x: 20.0, padding_top: v.env.top + 20.0, padding_bottom: v.env.bottom + 20.0, gap: 16.0 }, body)
+}

@@ -1,0 +1,337 @@
+namespace page
+
+pub fn draw(s: State, mut v: web.View<Msg>) {
+    // The page itself has no <title>, so the browser takes this one.
+    v.el("title") { v => v.text(s.title()) }
+    v.link("#main", class: "skip") { v => v.text("Skip to the story") }
+    v.div(class: "side") { v =>
+        v.header { v => side_head(s, mut v) }
+        v.div(id: "list", class: if s.listing { "open" } else { "" }) { v => list(s, mut v) }
+    }
+    v.main(id: "main", tab: .Skip) { v =>
+        v.header { v => head(s, mut v) }
+        bar(s, mut v)
+        broken(s, mut v)
+        v.div(id: "work", hidden: !s.visible()) { v =>
+            stage(s, mut v)
+            panel(s, mut v)
+        }
+        if s.whole() is .Some(i) { whole(s, s.catalog.components[i], mut v) }
+    }
+    v.p(id: "said", class: "unseen", role: "status") { v => v.text(s.said) }
+}
+
+priv fn icon(mut v: web.View<Msg>, name: str) {
+    v.el("svg", decorative: true) { v => v.el("use") { v => v.attr("href", "#icon-$name") } }
+}
+
+priv fn side_head(s: State, mut v: web.View<Msg>) {
+    v.el("strong", id: "app") { v => v.text(s.catalog.name) }
+    let (state, words) = if !s.connected { ("away", "Not connected") }
+        else if s.catalog.building { ("building", "Compiling…") }
+        else if s.catalog.problem is .Some(_) { ("broken", "Does not compile") }
+        else { ("ready", "Up to date") }
+    if s.given.catalog is .None {
+        v.span(id: "state") { v =>
+            v.attr("data-state", state)
+            v.text(words)
+        }
+    }
+    v.el("button", id: "toggle") { v =>
+        v.attr("type", "button")
+        v.aria(.Expanded(s.listing))
+        v.attr("aria-controls", "list")
+        v.on_click(.List(!s.listing))
+        icon(mut v, "list")
+        v.text("Stories")
+    }
+}
+
+priv fn list(s: State, mut v: web.View<Msg>) {
+    v.el("search") { v =>
+        icon(mut v, "search")
+        v.el("input", key: FIND, id: "find", label: "Search stories") { v =>
+            v.attr("type", "search")
+            v.attr("placeholder", "Search stories")
+            v.attr("aria-keyshortcuts", "Control+K Meta+K")
+            v.attr("autocomplete", "off")
+            v.attr("spellcheck", "false")
+            v.value(s.words)
+            v.on(web.INPUT) { e => if e.composing { .None } else { .Some(.Find(e.value.clone())) } }
+            v.on(web.FOCUS_IN) { _ => .Some(.At(FIND)) }
+            v.on(web.FOCUS_OUT) { _ => .Some(.At("")) }
+        }
+        v.el("kbd", decorative: true) { v => v.text(if s.given.apple { "⌘K" } else { "Ctrl K" }) }
+    }
+    let found = s.found()
+    v.nav(label: "Stories") { v =>
+        for i in 0..s.catalog.components.len() {
+            let of = s.catalog.components[i]
+            let here: Vec<Entry> = []
+            for e in found { if e.component == i { here.push(e.clone()) } }
+            if here.is_empty() { continue }
+            v.section(key: of.id) { v =>
+                v.h2 { v =>
+                    if of.stories.is_empty() { v.text(of.title) }
+                    else {
+                        v.link(web.Route.href(s.open.at(of.id))) { v =>
+                            if of.id == s.open.story { v.aria(.Current("page")) }
+                            v.on_click(.List(false))
+                            v.text(of.title)
+                            v.span(class: "unseen") { v => v.text(", all stories") }
+                        }
+                    }
+                }
+                v.ul { v => for e in here { v.li { v => line(s, e, mut v) } } }
+            }
+        }
+    }
+    let asked = s.words.trim()
+    v.p(id: "none", hidden: !found.is_empty() || (asked.is_empty() && s.catalog.building)) { v =>
+        v.text(if asked.is_empty() { "No stories yet. Add a file to stories/ with a `pub fn` that gives back a `State`." } else { "No story matches “$asked”." })
+    }
+}
+
+priv fn line(s: State, e: Entry, mut v: web.View<Msg>) {
+    v.link(web.Route.href(s.open.at(e.id)), key: e.id) { v =>
+        v.attr("data-id", e.id)
+        if e.id == s.open.story { v.aria(.Current("page")) }
+        v.on_click(.List(false))
+        v.on(web.FOCUS_IN) { _ => .Some(.At(e.id.clone())) }
+        v.on(web.FOCUS_OUT) { _ => .Some(.At("")) }
+        v.text(e.title)
+        if e.problem is .Some(_) {
+            v.span(class: "unseen") { v => v.text(", does not compile") }
+            icon(mut v, "warning")
+        }
+    }
+}
+
+priv fn head(s: State, mut v: web.View<Msg>) {
+    let here = s.here()
+    v.h1(id: "title") { v =>
+        if here is .Some(e) {
+            let of = s.catalog.components[e.component].title.clone()
+            if e.line is .Some(_) {
+                v.span { v => v.text("$of / ") }
+                v.text(e.title)
+            } else { v.text(of) }
+        } else if s.whole() is .Some(i) { v.text(s.catalog.components[i].title) }
+        else { v.text(if s.catalog.building { "Compiling the stories" } else { "No such story" }) }
+    }
+    let about = if here is .Some(e) { e.about.clone() } else { "" }
+    v.p(id: "about", hidden: about.is_empty()) { v => v.text(about) }
+    v.code(id: "place") { v =>
+        if here is .Some(e) { v.text(if e.line is .Some(line) { "${e.file}:$line" } else { e.file.clone() }) }
+        else if s.whole() is .Some(i) { v.text(s.catalog.components[i].file) }
+    }
+}
+
+priv fn bar(s: State, mut v: web.View<Msg>) {
+    let key = "bar-${s.bar}"
+    v.div(key: key, id: "bar", role: "group", label: "Preview", hidden: !s.visible() && s.whole() is .None) { v =>
+        for choice in choices() {
+            v.el("fieldset") { v =>
+                v.el("legend") { v => v.text(choice.title) }
+                for (value, title, spoken) in choice.values {
+                    v.label { v =>
+                        v.el("input", label: spoken) { v =>
+                            v.attr("type", "radio")
+                            v.attr("name", choice.name)
+                            v.attr("value", value)
+                            if s.open.get(choice.name) == value { v.attr("checked", "") }
+                            v.on(web.CHANGE) { e => .Some(.Choose(choice.name.clone(), e.value.clone())) }
+                        }
+                        v.span { v => v.text(title) }
+                    }
+                }
+            }
+        }
+        v.el("button", id: "restart", hidden: !s.visible()) { v =>
+            v.attr("type", "button")
+            v.on_click(.Restart)
+            icon(mut v, "again")
+            v.text("Restart")
+        }
+    }
+}
+
+/// The title, what to do about it, and the words of the compiler.
+priv fn State.trouble(s: State) -> Option<(str, str, str)> {
+    if s.catalog.problem is .Some(message) {
+        let help = if s.catalog.ready { "This is the last version that did. It changes when you save a fix." } else { "The stories show up when you save a fix." }
+        return .Some(("The app does not compile", help, message.clone()))
+    }
+    if s.here() is .Some(e) {
+        if e.problem is .Some(message) {
+            return .Some((if e.lost { "The stories of this file cannot be shown" } else { "This story does not compile" }, "It changes when you save a fix.", message.clone()))
+        }
+    } else if !s.catalog.building && s.whole() is .None {
+        let id = if s.open.story.is_empty() { "this address" } else { s.open.story.clone() }
+        return .Some(("There is no story at $id", "It may have another name now, or be gone. Choose one from the list.", ""))
+    }
+    if s.preview.silent { return .Some(("The story does not answer", "It may be in a loop that never ends. Restart it, or open another one.", "")) }
+    .None
+}
+
+priv fn broken(s: State, mut v: web.View<Msg>) {
+    let trouble = s.trouble()
+    let (title, help, message) = trouble ?? ("", "", "")
+    v.section(id: "broken", hidden: title.is_empty()) { v =>
+        v.attr("aria-labelledby", "broken-title")
+        v.h2(id: "broken-title") { v =>
+            icon(mut v, "warning")
+            v.text(title)
+        }
+        v.p { v => v.text(help) }
+        v.pre(tab: .Yes, label: "Message", hidden: message.is_empty()) { v => v.text(message) }
+    }
+}
+
+priv fn stage(s: State, mut v: web.View<Msg>) {
+    v.div(id: "stage") { v =>
+        v.attr("data-width", s.open.width)
+        let p = s.preview
+        if p.frame == 0 { return }
+        v.el("story-preview") { v =>
+            v.attr("data-ask", p.ask(s.open))
+            v.on(web.INPUT) { e => .Some(.Told(e.value.clone())) }
+            v.leaf("input", hidden: true)
+            let key = "frame-${p.frame}"
+            v.el("iframe", key: key) { v =>
+                v.attr("src", if p.host.is_empty() { "preview/" } else { "http://${p.host}${s.given.port}/preview/" })
+                let name = if s.here() is .Some(e) { "${s.catalog.components[e.component].title} ${e.title}" } else { "" }
+                v.attr("title", "Preview of $name".trim())
+            }
+        }
+    }
+}
+
+/// Every story of a component side by side.
+priv fn whole(s: State, of: Component, mut v: web.View<Msg>) {
+    v.div(id: "whole") { v =>
+        v.attr("data-width", s.open.width)
+        for story in of.stories {
+            v.section(key: story.id) { v =>
+                v.h2 { v => v.link(web.Route.href(s.open.at(story.id))) { v => v.text(story.title) } }
+                if story.problem is .Some(_) || !s.catalog.ready {
+                    v.p { v => v.text(if s.catalog.building { "Compiling…" } else { "This story does not compile." }) }
+                } else {
+                    // A frame with another address is another place in the history, unless it is a new frame.
+                    let address = s.preview.still(story.id, s.catalog.version, s.open, s.given.port)
+                    v.el("iframe", key: address) { v =>
+                        v.attr("src", address)
+                        v.attr("loading", "lazy")
+                        v.attr("title", "${of.title} ${story.title}")
+                    }
+                }
+                if !story.about.is_empty() { v.p { v => v.text(story.about) } }
+            }
+        }
+    }
+}
+
+priv fn panel(s: State, mut v: web.View<Msg>) {
+    v.aside(id: "panel", label: "Story") { v =>
+        v.section(id: "controls") { v =>
+            v.attr("aria-labelledby", "controls-title")
+            let all = s.controls()
+            v.header { v =>
+                v.h2(id: "controls-title") { v => v.text("Controls") }
+                if !all.is_empty() { v.button("reset", "Reset", .Reset) }
+            }
+            if all.is_empty() { v.p { v => v.text("This component has no fields to change.") } }
+            for c in all { control(s, c, mut v) }
+            if !s.open.values.is_empty() && s.here() is .Some(e) {
+                let words = e.id.split("/")
+                let code = story_of(words[words.len() - 1], all, s.open.values)
+                v.div(id: "keep") { v =>
+                    v.h2 { v => v.text("Keep as a story") }
+                    v.p { v => v.text("Paste it into ${e.file} and give it a name.") }
+                    v.pre(tab: .Yes, label: "Story") { v => v.text(code) }
+                    v.el("copy-text") { v =>
+                        v.attr("data-text", code)
+                        v.el("button") { v =>
+                            v.attr("type", "button")
+                            v.text("Copy")
+                        }
+                    }
+                }
+            }
+        }
+        v.section(id: "actions") { v =>
+            v.attr("aria-labelledby", "actions-title")
+            v.header { v =>
+                v.h2(id: "actions-title") { v => v.text("Actions") }
+                if !s.actions.is_empty() { v.button("forget", "Clear", .Forget) }
+            }
+            if s.actions.is_empty() { v.p { v => v.text("Nothing yet. What the story sends shows up here, the newest first.") } }
+            else {
+                v.el("ol") { v =>
+                    for i in 0..s.actions.len() {
+                        let one = s.actions[s.actions.len() - 1 - i]
+                        v.li { v =>
+                            v.code { v => v.text(one.text) }
+                            if one.times > 1 { v.span { v => v.text("${one.times} times") } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn control(s: State, c: Control, mut v: web.View<Msg>) {
+    let key = "${s.open.story}/${c.name}"
+    let value = s.value(c.name)
+    v.div(key: key, class: "control") { v =>
+        if c.kind == "none" {
+            v.span(class: "name") { v => v.text(c.name) }
+            v.span(class: "fixed") { v =>
+                v.code { v => v.text(c.r#type) }
+                v.text(" is set in the file.")
+            }
+            return
+        }
+        v.label { v =>
+            v.span(class: "name") { v => v.text(c.name) }
+            if c.kind == "switch" {
+                v.checkbox("input", "", value == "true") { on => .Set(c.name.clone(), if on { "true" } else { "false" }) }
+            } else if c.kind == "choice" {
+                v.el("select", key: "input") { v =>
+                    v.attr("name", c.name)
+                    v.value(value)
+                    v.on(web.CHANGE) { e => .Some(.Set(c.name.clone(), e.value.clone())) }
+                    v.on(web.FOCUS_OUT) { _ => .Some(.Leave) }
+                    for choice in c.choices { v.el("option") { v => v.text(choice) } }
+                }
+            } else { written(s, c, value, mut v) }
+        }
+        let refused = s.refused(c)
+        if !refused.is_empty() { v.p(id: "refused", role: "alert") { v => v.text(refused) } }
+    }
+}
+
+/// A text can have more than one line. A number is a text too, as a browser gives nothing
+/// for a number that is not finished.
+priv fn written(s: State, c: Control, value: str, mut v: web.View<Msg>) {
+    let tag = if c.kind == "text" { "textarea" } else { "input" }
+    v.el(tag, key: "input") { v =>
+        v.attr("name", c.name)
+        v.attr("autocomplete", "off")
+        v.attr("spellcheck", "false")
+        if c.kind == "text" { v.attr("rows", "1") } else { v.attr("inputmode", if c.kind == "whole" { "numeric" } else { "decimal" }) }
+        if !s.refused(c).is_empty() {
+            v.aria(.Invalid(true))
+            v.attr("aria-describedby", "refused")
+        }
+        v.value(value)
+        v.on(web.INPUT) { e => if e.composing { .None } else { .Some(.Set(c.name.clone(), e.value.clone())) } }
+        v.on(web.FOCUS_OUT) { _ => .Some(.Leave) }
+    }
+}
+
+/// What is wrong with what is being written in this control.
+priv fn State.refused(s: State, c: Control) -> str {
+    if s.draft is .Some(draft) && draft.name == c.name { c.refuses(draft.text) } else { "" }
+}

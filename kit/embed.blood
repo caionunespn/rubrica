@@ -1,0 +1,104 @@
+namespace kit
+
+/// What a story without messages of its own sends: `.Did("press")`.
+@derive(Eq)
+pub enum Event { Did(str) }
+
+/// Draws an app with other messages in `v`.
+pub fn embed<P, C>(mut v: native.View<P>, draw: |mut native.View<C>| -> (), wrap: |C| -> P) {
+    let sent = v.msgs.len().to_u32()
+    let nodes = v.tree.nodes.len()
+    let tasks = v.tasks.len()
+    let c = native.View.new<C>()
+    trade(mut v, mut c)
+    draw(mut c)
+    for m in c.msgs { v.msgs.push(wrap(m)) }
+    if c.reply is .Some(m) { v.reply = .Some(wrap(m)) }
+    trade(mut v, mut c)
+    if sent > 0 { move_places(mut v, nodes, tasks, sent) }
+}
+
+// The nodes hold the places of their messages, and what `v` sends itself comes first.
+// lib/kit.mjs leaves out what the blood-native of the app does not have.
+priv fn move_places<P>(mut v: native.View<P>, nodes: u64, tasks: u64, by: u32) {
+    for i in nodes..v.tree.nodes.len() {
+        v.tree.nodes[i].press = later(v.tree.nodes[i].press, by)
+        v.tree.nodes[i].long_press = later(v.tree.nodes[i].long_press, by)
+        v.tree.nodes[i].signal = later(v.tree.nodes[i].signal, by)
+        v.tree.nodes[i].failed = later(v.tree.nodes[i].failed, by)
+    }
+    for i in tasks..v.tasks.len() { v.tasks[i].msg = later(v.tasks[i].msg, by) }
+    v.parts.right = later(v.parts.right, by)
+    v.parts.left = later(v.parts.left, by)
+}
+
+priv fn later(place: u32, by: u32) -> u32 { if place == native.NONE { place } else { place + by } }
+
+// Every field of a `View` but `msgs` and `reply`. lib/kit.mjs writes these for the
+// blood-native of the app, as they are not the same in every version.
+priv fn trade<A, B>(mut a: native.View<A>, mut b: native.View<B>) {
+    std.mem.swap(mut a.env, mut b.env)
+    std.mem.swap(mut a.recorded, mut b.recorded)
+    std.mem.swap(mut a.pending_recording, mut b.pending_recording)
+    std.mem.swap(mut a.capturing, mut b.capturing)
+    std.mem.swap(mut a.capture_keys, mut b.capture_keys)
+    std.mem.swap(mut a.excluded, mut b.excluded)
+    std.mem.swap(mut a.tree, mut b.tree)
+    std.mem.swap(mut a.open, mut b.open)
+    std.mem.swap(mut a.tasks, mut b.tasks)
+    std.mem.swap(mut a.probe, mut b.probe)
+    std.mem.swap(mut a.pressed, mut b.pressed)
+    std.mem.swap(mut a.focus, mut b.focus)
+    std.mem.swap(mut a.scrolls, mut b.scrolls)
+    std.mem.swap(mut a.springs, mut b.springs)
+    std.mem.swap(mut a.moving, mut b.moving)
+    std.mem.swap(mut a.turn, mut b.turn)
+    std.mem.swap(mut a.needs, mut b.needs)
+    std.mem.swap(mut a.inputs, mut b.inputs)
+    std.mem.swap(mut a.parts, mut b.parts)
+    std.mem.swap(mut a.under_bar, mut b.under_bar)
+    std.mem.swap(mut a.slides, mut b.slides)
+    std.mem.swap(mut a.drags, mut b.drags)
+    std.mem.swap(mut a.pull, mut b.pull)
+    std.mem.swap(mut a.bar, mut b.bar)
+    std.mem.swap(mut a.top_bar, mut b.top_bar)
+    std.mem.swap(mut a.names, mut b.names)
+    std.mem.swap(mut a.problem, mut b.problem)
+    std.mem.swap(mut a.tab_bars, mut b.tab_bars)
+    std.mem.swap(mut a.head, mut b.head)
+    std.mem.swap(mut a.phone, mut b.phone)
+    std.mem.swap(mut a.goals, mut b.goals)
+    std.mem.swap(mut a.now, mut b.now)
+    std.mem.swap(mut a.offset, mut b.offset)
+    std.mem.swap(mut a.zone, mut b.zone)
+}
+
+/// Commands for the `on` of an embedded app. Give them to `forward` after it.
+pub fn commands<P, C>(out: native.Cmds<P>) -> native.Cmds<C> { native.Cmds<C> { now: out.now, offset: out.offset, tested: out.tested } }
+
+pub fn forward<P, C>(mut out: native.Cmds<P>, inner: native.Cmds<C>, wrap: |C| -> P) {
+    for x in inner.list {
+        if x is .Send { msg } { out.list.push(.Send { msg: wrap(msg) }) }
+        if x is .After { ms, msg } { out.list.push(.After { ms, msg: wrap(msg) }) }
+        if x is .Ask { title, message, choices } {
+            let all: Vec<native.Choice<P>> = []
+            for q in choices { all.push(native.Choice<P> { label: q.label.clone(), msg: wrap(q.msg), danger: q.danger, cancel: q.cancel }) }
+            out.list.push(.Ask { title: title.clone(), message: message.clone(), choices: move all })
+        }
+        if without_message<P, C>(x) is .Some(same) { out.list.push(same) }
+    }
+}
+
+priv fn without_message<P, C>(x: native.Cmd<C>) -> Option<native.Cmd<P>> {
+    match x {
+        .Send { .. } | .After { .. } | .Ask { .. } => .None
+        .Focus { id } => .Some(.Focus { id })
+        .Blur => .Some(.Blur)
+        .ScrollTo { id, x, y, animated, row } => .Some(.ScrollTo { id, x, y, animated, row })
+        .Return { spot } => .Some(.Return { spot: spot.clone() })
+        .Animate { ms, bouncy } => .Some(.Animate { ms, bouncy })
+        .Call { module, method, args } => .Some(.Call { module: module.clone(), method: method.clone(), args: args.clone() })
+        .ViewCall { id, name, args } => .Some(.ViewCall { id, name: name.clone(), args: args.clone() })
+        .Look { path } => .Some(.Look { path: path.clone() })
+    }
+}

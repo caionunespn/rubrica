@@ -1,0 +1,107 @@
+namespace gallery
+
+priv fn phones() -> Vec<native.Env> { [native.Env {}, native.Env { platform: .Android }] }
+
+priv fn opened(env: native.Env) -> native.Test<State, Msg> { native.Test.open_in<State, Msg>(State {}, env, draw, on) }
+
+test "the list names every component and opens a story, which goes back to it" {
+    for env in phones() {
+        let t = opened(env)
+        assert t.text("historias/list/all/lines/0/name/text") == "Button"
+        assert t.text("historias/list/all/lines/1/story/text") == "Primary"
+        assert !t.has("historias/story")
+        t.tap("historias/list/all/lines/2/story")
+        t.wait(1000.0)
+        assert t.text("page/button/label") == "Delete"
+        t.back()
+        assert !t.has("historias/story")
+        assert t.has("historias/list/all/lines/2/story")
+    }
+}
+
+test "the search shows only what has the words" {
+    let t = opened(native.Env {})
+    t.type_text("historias/list/all/find", "BUSY but")
+    assert t.text("historias/list/all/lines/0/name/text") == "Button"
+    assert t.text("historias/list/all/lines/1/story/text") == "Busy"
+    assert !t.has("historias/list/all/lines/2")
+    t.type_text("historias/list/all/find", "nothing like this")
+    assert t.has("historias/list/all/none")
+    t.type_text("historias/list/all/find", "busy")
+    t.tap("historias/list/all/lines/1/story")
+    t.wait(1000.0)
+    t.back()
+    assert t.text("historias/list/all/lines/1/story/text") == "Busy"
+}
+
+test "a story over the list gets its own messages, and finds its own views" {
+    for env in phones() {
+        let t = opened(env)
+        t.open_link("exp://127.0.0.1:8081/--/field/empty")
+        t.wait(1000.0)
+        t.type_text("page/email/input", "ana")
+        assert t.app.state.open is .Story1(at) && at.email == "ana"
+        t.tap("page/check")
+        assert t.app.state.open is .Story1(at) && at.wrong
+        assert t.app.state.words == ""
+    }
+}
+
+test "a window of a story closes alone, and only then the story" {
+    for env in phones() {
+        let t = opened(env)
+        t.open_link("shop://sheet/open")
+        t.wait(1000.0)
+        assert t.has("stack/genres")
+        t.back()
+        assert !t.has("stack/genres")
+        assert t.has("historias/story")
+        t.back()
+        assert !t.has("historias/story")
+    }
+}
+
+test "a link opens with other values, and one to nothing shows the list" {
+    let t = opened(native.Env {})
+    t.open_link("shop://button/primary?label=Send")
+    t.wait(1000.0)
+    assert t.text("page/button/label") == "Send"
+    t.open_link("shop://button/gone")
+    t.wait(1000.0)
+    assert !t.has("historias/story")
+}
+
+test "every story opens over the list, with large text and in the dark" {
+    for e in entries() {
+        for env in phones() {
+            let t = opened(native.Env { dark: true, font_scale: 2.0, ..env })
+            t.open_link("shop://${e.id}")
+            t.wait(1000.0)
+            assert t.has("historias/story")
+        }
+    }
+}
+
+test "a save opens the same story again, with its values and the search" {
+    let t = opened(native.Env {})
+    t.type_text("historias/list/all/find", "bu")
+    t.open_link("exp://127.0.0.1:8081/--/button/danger?label=Gone")
+    t.wait(1000.0)
+    let kept = std.json.decode<State>(std.json.encode(t.app.state)) catch { _ => State {} }
+    let after = native.Test.open_in<State, Msg>(move kept, native.Env {}, draw, on)
+    after.wait(1000.0)
+    assert after.text("page/button/label") == "Gone"
+    after.back()
+    assert after.app.state.words == "bu"
+    let closed = std.json.decode<State>(std.json.encode(after.app.state)) catch { _ => State { id: "wrong" } }
+    assert closed.id == "" && closed.open is .Nothing
+}
+
+test "a window waits until the screen of its story is in" {
+    let t = opened(native.Env { platform: .Android })
+    t.open_link("shop://sheet/open")
+    t.wait(300.0)
+    assert t.text("stack/page/content/open/label") != "" && !t.has("stack/genres")
+    t.wait(300.0)
+    assert t.has("stack/genres")
+}

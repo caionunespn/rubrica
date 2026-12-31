@@ -1,0 +1,92 @@
+/// The address holds everything that is chosen, also in the story:
+/// `/?story=button/primary&theme=dark&dir=rtl&c.label=Hi`.
+namespace page
+
+pub struct Choice {
+    pub name: str
+    pub title: str
+    /// The value, what is written on it, and what a screen reader says instead.
+    pub values: Vec<(str, str, str)>
+    pub usual: str
+}
+
+pub fn choices() -> Vec<Choice> {
+    [
+        Choice { name: "theme", title: "Theme", values: [("light", "Light", ""), ("dark", "Dark", "")], usual: "" }
+        Choice { name: "dir", title: "Direction", values: [("ltr", "LTR", "Left to right"), ("rtl", "RTL", "Right to left")], usual: "ltr" }
+        Choice { name: "text", title: "Text", values: [("100", "100%", ""), ("150", "150%", ""), ("200", "200%", "")], usual: "100" }
+        Choice { name: "width", title: "Width", values: [("320", "320", ""), ("393", "393", ""), ("768", "768", "")], usual: "393" }
+    ]
+}
+
+const CONTROL: str = "c."
+
+/// The theme is always written, as it depends on who opens the link otherwise. Until the
+/// app knows it, `theme` is empty.
+@derive(Eq, web.Wire)
+pub struct Address {
+    /// The folder of the page. blood-web follows a link without a reload only if it starts at the root.
+    pub base: str = "/"
+    pub story: str = ""
+    pub theme: str = ""
+    pub dir: str = "ltr"
+    pub text: str = "100"
+    pub width: str = "393"
+    /// The fields that a control changed. The others are as the story sets them.
+    pub values: Vec<Value> = []
+}
+
+pub fn Address.get(a: Address, name: str) -> str {
+    match name {
+        "theme" => a.theme.clone()
+        "dir" => a.dir.clone()
+        "text" => a.text.clone()
+        _ => a.width.clone()
+    }
+}
+
+pub fn Address.set(mut a: Address, name: str, value: str) {
+    match name {
+        "theme" => { a.theme = value.clone() }
+        "dir" => { a.dir = value.clone() }
+        "text" => { a.text = value.clone() }
+        _ => { a.width = value.clone() }
+    }
+}
+
+pub fn Address.at(a: Address, story: str) -> Address {
+    let other = a.clone()
+    other.story = story.clone()
+    other.values = []
+    other
+}
+
+impl web.Route for Address {
+    fn parse(path: str) -> Option<Self> {
+        let parts = path.split("?")
+        let asked = web.Form.from_urlencoded(if parts.len() > 1 { parts[1].clone() } else { "" })
+        let out = Address { base: parts[0].clone(), story: asked.get("story") ?? "" }
+        for choice in choices() {
+            let value = asked.get(choice.name) ?? ""
+            for (known, _, _) in choice.values { if known == value { out.set(choice.name, value) } }
+        }
+        if parts.len() > 1 {
+            for part in parts[1].split("&") {
+                let name = part.split("=")[0].clone()
+                if name.starts_with(CONTROL) { put_value(mut out.values, name.replace(CONTROL, ""), asked.get(name) ?? "") }
+            }
+        }
+        .Some(out)
+    }
+
+    fn href(a: Self) -> str {
+        let query = web.Form.new()
+        query.add("story", a.story)
+        for choice in choices() {
+            let value = a.get(choice.name)
+            if value != choice.usual { query.add(choice.name, value) }
+        }
+        for v in a.values { query.add("$CONTROL${v.name}", v.text) }
+        "${a.base}?${query.to_urlencoded().replace("%2F", "/")}"
+    }
+}

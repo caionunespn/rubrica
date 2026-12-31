@@ -1,0 +1,148 @@
+namespace gallery
+
+priv fn show(id: str, env: native.Env) -> native.Test<State, Msg> { native.Test.open_in<State, Msg>(State { open: story(id), shown: true }, env, draw, on) }
+
+priv fn phones() -> Vec<native.Env> { [native.Env {}, native.Env { platform: .Android }] }
+
+const ALL: [str; 10] = ["button/primary", "button/danger", "button/busy", "field/empty", "field/error", "field/disabled", "sheet/closed", "sheet/open", "sortable/four", "sortable/many"]
+
+test "every story opens, in both phones, dark and with large text" {
+    for id in ALL {
+        for env in phones() {
+            let t = show(id, native.Env { dark: true, font_scale: 2.0, rtl: true, ..env })
+            assert !(t.app.state.open is .Nothing)
+            t.settle()
+        }
+    }
+}
+
+test "a story without messages of its own can be tapped" {
+    let t = show("button/primary", native.Env {})
+    t.tap("page/button")
+    assert t.text("page/button/label") == "Save"
+}
+
+test "a text goes to the state, and a command finds its view" {
+    let t = show("field/empty", native.Env {})
+    t.type_text("page/email/input", "ana")
+    t.tap("page/check")
+    assert t.app.state.open is .Story1(at) && at.email == "ana" && at.wrong
+    t.type_text("page/email/input", "ana@example.com")
+    t.tap("page/check")
+    assert t.app.state.open is .Story1(at) && !at.wrong
+}
+
+test "a sheet opens over the page and closes in each way" {
+    for env in phones() {
+        let t = show("sheet/closed", env)
+        assert !t.has("stack/genres")
+        t.tap("stack/page/content/open")
+        assert t.prop("stack/genres", "stackPresentation") == "formSheet"
+        t.tap("stack/genres/header/close")
+        assert !t.has("stack/genres")
+        t.tap("stack/page/content/open")
+        t.swipe_back("stack/genres")
+        assert !t.has("stack/genres")
+    }
+    let t = show("sheet/open", native.Env { platform: .Android })
+    t.back()
+    assert !t.has("stack/genres")
+}
+
+test "a message that comes later still reaches its story" {
+    let t = show("sheet/open", native.Env {})
+    t.tap("stack/genres/page/Rock")
+    assert t.has("stack/genres")
+    t.wait(250.0)
+    assert !t.has("stack/genres")
+    assert t.text("stack/page/content/open/label") == "Rock"
+}
+
+test "a finger drags a row, and the others make room" {
+    let t = show("sortable/four", native.Env {})
+    t.press("page/songs/Cristina/grip")
+    t.move_by("page/songs/Cristina/grip", 0.0, 80.0, 100.0)
+    let part = t.prop("page/songs/Jurema", "transform")
+    t.settle()
+    assert t.prop("page/songs/Jurema", "transform") != part
+    assert t.prop("page/songs/Jurema", "transform") != t.prop("page/songs/Primavera", "transform")
+    t.cancel("page/songs/Cristina/grip")
+    t.drag("page/songs/Cristina/grip", 0.0, 150.0, 200.0)
+    assert t.app.state.open is .Story3(at) && std.text.join(at.songs, " ") == "Jurema Primavera Cristina Azul da Cor do Mar"
+}
+
+test "a link opens another story from its beginning" {
+    let t = show("field/empty", native.Env {})
+    t.type_text("page/email/input", "ana")
+    t.open_link("web://button/danger")
+    t.wait(1.0)
+    assert t.text("page/button/label") == "Delete"
+    t.open_link("web://field/empty")
+    t.wait(1.0)
+    assert t.app.state.open is .Story1(at) && at.email == ""
+}
+
+test "a late message of a closed story changes nothing" {
+    let t = show("sheet/open", native.Env {})
+    t.tap("stack/genres/page/Rock")
+    t.open_link("web://button/primary")
+    t.wait(1.0)
+    t.wait(250.0)
+    assert t.text("page/button/label") == "Save"
+}
+
+test "a late message of an earlier story of the same file changes nothing" {
+    let t = show("sheet/open", native.Env {})
+    t.tap("stack/genres/page/Rock")
+    t.open_link("web://sheet/open")
+    t.wait(1.0)
+    t.wait(250.0)
+    assert t.has("stack/genres")
+    assert t.text("stack/page/content/open/label") == "Samba"
+}
+
+test "a link to nothing shows nothing" {
+    let t = show("button/primary", native.Env {})
+    t.open_link("web://button/gone")
+    t.wait(1.0)
+    assert t.app.state.open is .Nothing
+}
+
+priv fn reported(t: native.Test<State, Msg>) -> str { t.called("console", "log").replace("\\\\\\\"", "'").replace("\\\"", "\"") }
+
+test "a control changes the open story, which stays as it is" {
+    let t = show("field/empty", native.Env {})
+    t.open_link("web://field/empty")
+    t.wait(1.0)
+    t.type_text("page/email/input", "ana")
+    t.open_link("web://set?wrong=true")
+    assert t.app.state.open is .Story1(at) && at.wrong && at.email == "ana"
+    assert reported(t).contains("{\"name\":\"wrong\",\"text\":\"true\"}")
+    t.open_link("web://set?email=a%26b+%C3%A7&wrong=maybe&gone=1")
+    assert t.app.state.open is .Story1(at) && at.wrong && at.email == "a&b ç"
+}
+
+test "a link opens a story with other values" {
+    let t = show("field/empty", native.Env {})
+    t.open_link("web://button/primary?label=Send&kind=Danger&state=Sleeping")
+    let said = reported(t)
+    t.wait(1.0)
+    assert reported(t) == "[\"historias drawn\"]"
+    assert t.text("page/button/label") == "Send"
+    assert t.app.state.open is .Story0(at) && at.kind is .Danger && at.state is .Ready
+    assert said.contains("\"story\":\"button/primary\",\"action\":\"\"")
+    assert said.contains("{\"name\":\"kind\",\"text\":\"Danger\"}")
+}
+
+test "what a story sends is reported, with what it holds" {
+    let t = show("button/primary", native.Env {})
+    t.tap("page/button")
+    assert reported(t).contains("\"action\":\"press\"")
+    t.open_link("web://field/empty")
+    t.wait(1.0)
+    t.type_text("page/email/input", "ana")
+    assert reported(t).contains("\"action\":\"Email('ana')\"")
+    assert reported(t).contains("{\"name\":\"email\",\"text\":\"ana\"}")
+    t.tap("page/check")
+    assert reported(t).contains("\"action\":\"Check\"")
+}

@@ -1,0 +1,88 @@
+/// The frame that shows the story. `bridge.js` gives `ask` to it and tells what it answers.
+/// It is another site to the browser, so that it gets a process of its own and a story that
+/// never ends does not stop this page.
+namespace page
+
+pub const ANSWER_MS: i64 = 2000
+pub const LOAD_MS: i64 = 10000
+
+@derive(Eq, web.Wire)
+pub struct Preview {
+    /// Which frame it is, from 1. There is none at 0.
+    pub frame: u64 = 0
+    pub host: str = ""
+    pub story: str = ""
+    pub loaded: bool = false
+    /// The last question, and the last one that got an answer.
+    pub asked: u64 = 0
+    pub heard: u64 = 0
+    pub start: bool = false
+    /// The fields that controls changed since the last answer, for the story that is open.
+    pub set: Vec<Value> = []
+    pub answered: bool = false
+    /// It shows nothing useful: its app stopped, or it is silent.
+    pub lost: bool = false
+    pub silent: bool = false
+}
+
+/// A story that never ends keeps its process, so the frame after it needs another address.
+/// A built site has only the one of the page.
+priv fn Preview.renew(mut p: Preview, born: i64) {
+    let frame = p.frame + 1
+    let host = if p.silent && !p.host.is_empty() { "preview-$born-$frame.localhost" } else { p.host.clone() }
+    p = Preview { frame, host, asked: p.asked, heard: p.asked }
+}
+
+/// Asks for a story. `restart` begins the one that is open again.
+pub fn Preview.show(mut p: Preview, story: str, restart: bool, born: i64) {
+    let begins = restart || p.story != story
+    if p.frame == 0 || (p.lost && begins) { p.renew(born) }
+    // What a frame is asked before it has loaded, it never saw.
+    p.start = begins || p.story != story || (p.start && !p.loaded)
+    if p.start || !p.waits() { p.set = [] }
+    p.story = story.clone()
+    p.asked += 1
+}
+
+pub fn Preview.waits(p: Preview) -> bool { p.frame > 0 && p.heard < p.asked && !p.silent }
+
+/// "loaded" once the gallery in the frame runs, or "shown 7" and "stopped 7" for the question 7.
+pub fn Preview.hear(mut p: Preview, said: str) {
+    if said == "loaded" {
+        p.loaded = true
+        return
+    }
+    let words = said.split(" ")
+    if words.len() != 2 { return }
+    p.heard = std.num.parse_u64(words[1]) ?? p.heard
+    p.answered = true
+    p.silent = false
+    p.lost = words[0] == "stopped"
+}
+
+@derive(std.Json)
+pub struct Ask {
+    pub id: u64
+    pub story: str
+    pub start: bool
+    pub values: str
+    pub set: str
+    pub theme: str
+    pub dir: str
+    pub text: u64
+}
+
+/// The address of a story in a frame that nobody talks to, for many of them side by side.
+pub fn Preview.still(p: Preview, story: str, version: str, a: Address, port: str) -> str {
+    let query = web.Form.new()
+    query.add("still", version)
+    query.add("theme", a.theme)
+    query.add("dir", a.dir)
+    query.add("text", a.text)
+    let root = if p.host.is_empty() { "preview/" } else { "http://${p.host}$port/preview/" }
+    "$root?${query.to_urlencoded()}#/$story"
+}
+
+pub fn Preview.ask(p: Preview, a: Address) -> str {
+    std.json.encode(Ask { id: p.asked, story: p.story.clone(), start: p.start, values: query_of(a.values), set: query_of(p.set), theme: a.theme.clone(), dir: a.dir.clone(), text: std.num.parse_u64(a.text) ?? 100 })
+}

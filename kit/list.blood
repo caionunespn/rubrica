@@ -1,0 +1,119 @@
+namespace kit
+
+/// A story, as the list of the gallery on a phone shows it.
+pub struct Entry { pub component: str, pub title: str, pub id: str }
+
+/// A line of the list: the name of a component, or one of its stories.
+@derive(Eq)
+pub enum Line { Name(str), Story(u64) }
+
+/// What the list sends.
+@derive(Eq)
+pub enum Pick { Find(str), Open(str) }
+
+pub fn lines(entries: Vec<Entry>, words: str) -> Vec<Line> {
+    let asked = std.text.lower(words).split(" ")
+    let out: Vec<Line> = []
+    let last = ""
+    for i in 0..entries.len() {
+        let e = entries[i]
+        let text = std.text.lower("${e.component} ${e.title} ${e.id}")
+        let fits = true
+        for word in asked { if !text.contains(word) { fits = false } }
+        if !fits { continue }
+        if e.component != last { out.push(.Name(e.component.clone())) }
+        last = e.component.clone()
+        out.push(.Story(i))
+    }
+    out
+}
+
+pub fn list(mut v: native.View<Pick>, name: str, entries: Vec<Entry>, words: str) {
+    let soft = if v.env.dark { native.rgb(0xB0B0B8) } else { native.rgb(0x5C5C66) }
+    let edge = if v.env.dark { native.rgb(0x85858F) } else { native.rgb(0x767680) }
+    // Every line of a `v.list` is as high as the others, and large letters need more.
+    let high = 48.0 * std.num.max(v.env.font_scale, 1.0)
+    let under = std.num.max(v.env.bottom, v.env.keyboard) + 16.0
+    v.screen("list", native.Screen { title: name.clone() }) { v =>
+        v.col("all", native.Style { flex: 1.0, padding_left: v.env.left, padding_right: v.env.right }) { v =>
+            v.field("find", words, native.Field { placeholder: "Search stories", placeholder_color: soft, return_key: .Search, capitalize: .None, autocorrect: false }, native.Style {
+                min_height: 48.0
+                margin_x: 16.0
+                margin_y: 8.0
+                padding_x: 14.0
+                padding_y: 12.0
+                radius: 12.0
+                border_width: 1.0
+                border_color: edge
+                font_size: 16.0
+            }) { move words => .Find(move words) }
+            let field = (v.tree.nodes.len() - 1).to_u32()
+            v.set_str(field, native.K_ACCESSIBILITY_LABEL, "Search stories")
+            let shown = lines(entries, words)
+            if shown.is_empty() {
+                v.text("none", "No story has these words.", native.Style { font_size: 16.0, padding: 16.0, color: soft })
+                return
+            }
+            v.list("lines", shown.len(), high, native.Style { flex: 1.0, padding_bottom: under }) { v, i =>
+                match shown[i] {
+                    .Name(name) => title(mut v, name, high, soft)
+                    .Story(at) => row(mut v, entries[at], high)
+                }
+            }
+        }
+    }
+}
+
+priv fn title(mut v: native.View<Pick>, name: str, high: f32, soft: native.Color) {
+    v.row("name", native.Style { height: high, padding_x: 16.0, padding_bottom: 6.0, align: .End }) { v =>
+        v.role(.Header)
+        v.label(name)
+        v.lines("text", name, 1, native.Style { font_size: 14.0, weight: .Semibold, color: soft })
+    }
+}
+
+priv fn row(mut v: native.View<Pick>, e: Entry, high: f32) {
+    v.row("story", native.Style { height: high, padding_x: 16.0, align: .Center, press_opacity: 0.5 }) { v =>
+        v.on_press(.Open(e.id.clone()))
+        v.role(.Button)
+        v.label("${e.component}, ${e.title}")
+        v.lines("text", e.title, 1, native.Style { font_size: 17.0 })
+    }
+}
+
+/// The screen over the list. What is in it has the names it would have alone, so a story
+/// finds its own views.
+pub fn over<Msg>(mut v: native.View<Msg>, title: str, move back: Msg, body: |mut native.View<Msg>| -> ()) {
+    let back = v.keep(move back)
+    let screen = v.tree.nodes.len()
+    v.screen("story", native.Screen { title: title.clone() }) { v =>
+        // The bar of the screen is already below the clock of the phone.
+        v.env.top = 0.0
+        let i = v.begin("alone", native.V_VIEW, native.Style { flex: 1.0 })
+        v.tree.nodes[i.to_u64()].scope = native.ROOT
+        if !v.skips() { body(mut v) }
+        v.close()
+    }
+    // After the story, which may listen too when it has no screen of its own.
+    v.tree.nodes[screen].signal = back
+}
+
+/// Android leaves a sheet at the edge of the screen when it comes together with the stack
+/// that it is in. A story that starts with one gets it a moment after its page.
+/// shortcut: only the last thing of the story, which is where a sheet is drawn.
+pub fn without_sheet<Msg>(mut v: native.View<Msg>) {
+    let from = v.parent().to_u64()
+    let last = v.tree.nodes.len()
+    let cut = last
+    for i in from + 1..last {
+        if cut == last && v.tree.nodes[i].end.to_u64() == last && v.tree.attr(i.to_u32(), native.K_SHEET_ALLOWED_DETENTS) != native.NONE { cut = i }
+    }
+    if cut == last { return }
+    while v.tree.nodes.len() > cut { let _ = v.tree.nodes.pop() catch { _ => return } }
+    for i in from..cut {
+        if v.tree.nodes[i].end.to_u64() > cut { v.tree.nodes[i].end = cut.to_u32() }
+    }
+    while v.tasks.len() > 0 && v.tasks[v.tasks.len() - 1].parent != native.NONE && v.tasks[v.tasks.len() - 1].parent.to_u64() >= cut {
+        let _ = v.tasks.pop() catch { _ => return }
+    }
+}

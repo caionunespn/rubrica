@@ -1,0 +1,128 @@
+/// What the server says about the app: `.historias/index.json`, and how the build goes.
+namespace page
+
+@derive(Eq, std.Json, web.Wire)
+pub struct Story {
+    pub id: str
+    pub title: str
+    pub about: str = ""
+    pub line: u64 = 0
+    pub problem: Option<str> = .None
+}
+
+/// A field of the `State` of a component. Its kind says how it is changed: "text",
+/// "switch", "whole", "number", "choice", or "none" for what only the file can set.
+@derive(Eq, std.Json, web.Wire)
+pub struct Control {
+    pub name: str
+    pub r#type: str
+    pub kind: str
+    pub choices: Vec<str> = []
+}
+
+@derive(Eq, std.Json, web.Wire)
+pub struct Component {
+    pub id: str
+    pub title: str
+    pub file: str
+    pub controls: Vec<Control> = []
+    pub stories: Vec<Story> = []
+    pub problem: Option<str> = .None
+}
+
+@derive(Eq, std.Json, web.Wire)
+pub struct Catalog {
+    pub name: str = ""
+    pub building: bool = true
+    pub ready: bool = false
+    pub problem: Option<str> = .None
+    /// Changes with the gallery.
+    pub version: str = ""
+    pub components: Vec<Component> = []
+}
+
+/// Something that can be opened. A file that cannot be read has no stories, so it stands
+/// for itself.
+@derive(Eq)
+pub struct Entry {
+    pub id: str
+    pub component: u64
+    pub title: str
+    pub about: str
+    pub file: str
+    pub line: Option<u64>
+    pub problem: Option<str>
+    /// Whether the whole file has the problem.
+    pub lost: bool
+}
+
+pub fn Catalog.entries(c: Catalog) -> Vec<Entry> {
+    let out: Vec<Entry> = []
+    for i in 0..c.components.len() {
+        let of = c.components[i]
+        let lost = of.problem is .Some(_)
+        if of.stories.is_empty() {
+            out.push(Entry { id: of.id.clone(), component: i, title: "Cannot be read", about: "", file: of.file.clone(), line: .None, problem: of.problem.clone(), lost })
+        }
+        for story in of.stories {
+            out.push(Entry {
+                id: story.id.clone()
+                component: i
+                title: story.title.clone()
+                about: story.about.clone()
+                file: of.file.clone()
+                line: .Some(story.line)
+                problem: if lost { of.problem.clone() } else { story.problem.clone() }
+                lost
+            })
+        }
+    }
+    out
+}
+
+pub fn Catalog.entry(c: Catalog, id: str) -> Option<Entry> {
+    for e in c.entries() { if e.id == id { return .Some(e.clone()) } }
+    .None
+}
+
+/// The place of a component that is opened as a whole, with every story of it.
+pub fn Catalog.whole(c: Catalog, id: str) -> Option<u64> {
+    for i in 0..c.components.len() { if c.components[i].id == id && !c.components[i].stories.is_empty() { return .Some(i) } }
+    .None
+}
+
+/// What opens when the address names nothing: the first story that works.
+pub fn Catalog.first(c: Catalog) -> Option<Entry> {
+    let all = c.entries()
+    for e in all { if e.problem is .None { return .Some(e.clone()) } }
+    all.get_cloned(0)
+}
+
+/// The entries that have every word, in any order, with or without its accents.
+pub fn Catalog.found(c: Catalog, words: str) -> Vec<Entry> {
+    let asked = plain(words).split(" ")
+    let out: Vec<Entry> = []
+    for e in c.entries() {
+        let text = plain("${c.components[e.component].title} ${e.id} ${e.title} ${e.about}")
+        let fits = true
+        for word in asked { if !text.contains(word) { fits = false } }
+        if fits { out.push(e.clone()) }
+    }
+    out
+}
+
+/// Small letters without accents: "Botão" and "botao" are the same search.
+priv fn plain(text: str) -> str {
+    let out = ""
+    for c in std.text.lower(text).chars() {
+        let letter = c
+        while std.text.decompose(letter) is .Some(parts) {
+            letter = match parts {
+                .Single(same) => same
+                .Pair(base, _) => base
+            }
+        }
+        if std.text.combining_class(letter) == 0 { std.text.push_char(mut out, letter) }
+    }
+    out
+}

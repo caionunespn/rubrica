@@ -1,0 +1,45 @@
+{
+  "name": "historias",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A catalog of components for Blood Native: write stories in Blood, and see, change and test them in the browser and on the phone",
+  "license": "MIT",
+  "author": "Caio Nunes",
+  "repository": { "type": "git", "url": "git+https://github.com/caionunespn/historias.git" },
+  "type": "module",
+  "bin": {
+    "historias": "bin/historias.mjs"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "!lib/page.mjs",
+    "kit",
+    "page/dist",
+    "!page/dist/source.txt",
+    "page/index.html",
+    "page/style.css",
+    "page/bridge.js",
+    "page/agent.js",
+    "page/NOTICE",
+    "LEIAME.md"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "page": "node lib/page.mjs",
+    "prepack": "node lib/page.mjs",
+    "test": "node --test --test-concurrency=2 \"test/*.test.mjs\"",
+    "test:blood": "node test/blood.mjs",
+    "test:page": "cd page && blood test",
+    "test:package": "node test/package.mjs"
+  },
+  "dependencies": {
+    "axe-core": "4.14.1"
+  },
+  "peerDependencies": {
+    "blood-native": ">=0.2.2"
+  },
+  "keywords": ["blood", "blood-lang", "blood-native", "components", "stories", "catalog", "visual-testing", "accessibility"]
+}

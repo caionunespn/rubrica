@@ -1,0 +1,19 @@
+namespace stories.button
+
+pub struct State {
+    pub label: str = "Save"
+    pub kind: app.rubro.ButtonKind = .Primary
+    pub state: app.rubro.ButtonState = .Ready
+}
+
+/// The main action of a screen.
+pub fn primary() -> State { State {} }
+
+/// For what cannot be undone.
+pub fn danger() -> State { State { label: "Delete", kind: .Danger } }
+
+pub fn busy() -> State { State { state: .Busy } }
+
+pub fn draw(s: State, mut v: native.View<kit.Event>) {
+    kit.page(mut v) { v => app.rubro.button_with(mut v, "button", s.label, s.kind, s.state, .Did("press")) }
+}

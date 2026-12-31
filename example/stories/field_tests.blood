@@ -1,0 +1,8 @@
+namespace stories.field
+
+test "an email that is not one is refused and gets the keyboard back" {
+    let t = native.Test.open_in<State, Msg>(empty(), native.Env {}, draw, on)
+    t.type_text("page/email/input", "ana")
+    t.tap("page/check")
+    assert t.app.state.wrong
+}

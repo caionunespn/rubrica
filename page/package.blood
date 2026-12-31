@@ -1,0 +1,11 @@
+// The page of the catalog. `npm run page` compiles it to page/dist, which is what
+// `historias dev` serves, so an app that uses the catalog does not compile it.
+Package {
+    name: "page"
+    src: "."
+    entry: "page.bw_call"
+    deps: [Dep { name: "web", source: .Git { url: "https://github.com/anomalyco/blood-web.git", rev: "e93683628cf707a47264ca13e3ffe94f2727557e", path: "pkg/web" }, caps: [] }]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["bw_call"] }
+}

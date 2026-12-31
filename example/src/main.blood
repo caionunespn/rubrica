@@ -1,0 +1,16 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State { pub saved: u64 = 0 }
+
+@derive(Eq)
+pub enum Msg { Save }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    let _ = cmds
+    match move msg { .Save => { s.saved += 1 } }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    v.col("page", native.Style { padding_x: 20.0, padding_top: v.env.top + 20.0 }) { v => rubro.button(mut v, "save", "Saved ${s.saved} times", .Primary, .Save) }
+}

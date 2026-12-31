@@ -1,0 +1,291 @@
+namespace page
+
+/// What `bridge.js` knows and an app does not: where the preview is, and the keyboard. On a
+/// site that `historias build` made, there is no `host`, and the stories come with the page.
+@derive(Eq, std.Json, web.Wire)
+pub struct Given {
+    pub host: str = "127.0.0.1"
+    pub port: str = ""
+    pub apple: bool = false
+    pub catalog: Option<Catalog> = .None
+}
+
+@derive(web.Wire)
+pub struct State {
+    pub given: Given = Given {}
+    pub dark: bool = false
+    pub born: i64 = 0
+    pub catalog: Catalog = Catalog {}
+    pub connected: bool = true
+    pub open: Address = Address {}
+    pub words: str = ""
+    /// Whether a narrow window shows the list.
+    pub listing: bool = false
+    /// Where the keyboard is: `FIND`, a story of the list, or nowhere here.
+    pub at: str = ""
+    /// What a screen reader is told.
+    pub said: str = ""
+    /// Goes up when an address changes the settings, as a radio that was pressed keeps its own.
+    pub bar: u64 = 0
+    pub preview: Preview = Preview {}
+    /// How the fields of the story are now, from its last report.
+    pub values: Vec<Value> = []
+    pub actions: Vec<Action> = []
+    /// What is being written in a control, which may not be a value yet.
+    pub draft: Option<Value> = .None
+    /// A control changed the story and the address does not say so yet.
+    pub unwritten: bool = false
+}
+
+/// No story has this id: a story is never without a file.
+pub const FIND: str = "/find"
+
+const WRITE_MS: i64 = 300
+
+@derive(Eq)
+pub enum Msg {
+    Heard(web.StreamEvent)
+    Went(Address)
+    Find(str)
+    At(str)
+    Move(i64)
+    Edge(bool)
+    Enter
+    Search
+    List(bool)
+    Choose(str, str)
+    Restart
+    Set(str, str)
+    Written
+    Reset
+    Forget
+    Leave
+    Told(str)
+    Quiet
+}
+
+pub fn start(move given: str) -> State {
+    let known = std.json.decode<Given>(given) ?? Given {}
+    State { preview: Preview { host: known.host.clone() }, given: known }
+}
+
+pub fn mounted(mut s: State, env: web.Env, mut cmds: web.Cmds<Msg>) {
+    s.dark = env.dark
+    s.born = env.now_ms
+    s.open = s.filled(web.Route.parse<Address>("${env.path}${env.query}") ?? Address {})
+    if s.given.catalog is .Some(c) { s.news(c.clone(), mut cmds) }
+}
+
+priv fn State.filled(s: State, move a: Address) -> Address {
+    if a.theme.is_empty() { a.theme = if s.dark { "dark" } else { "light" } }
+    a
+}
+
+pub fn State.found(s: State) -> Vec<Entry> { s.catalog.found(s.words) }
+
+pub fn State.here(s: State) -> Option<Entry> { s.catalog.entry(s.open.story) }
+
+pub fn State.whole(s: State) -> Option<u64> { s.catalog.whole(s.open.story) }
+
+/// Whether there is something to show: a story that works, or how it was before the app broke.
+pub fn State.visible(s: State) -> bool {
+    s.catalog.ready && s.here() is .Some(e) && (e.problem is .None || s.catalog.problem is .Some(_))
+}
+
+pub fn State.title(s: State) -> str {
+    let parts: Vec<str> = []
+    if s.here() is .Some(e) {
+        if e.line is .Some(_) { parts.push(e.title.clone()) }
+        parts.push(s.catalog.components[e.component].title.clone())
+    }
+    if s.whole() is .Some(i) { parts.push(s.catalog.components[i].title.clone()) }
+    if !s.catalog.name.is_empty() { parts.push(s.catalog.name.clone()) }
+    if parts.is_empty() { "Stories" } else { std.text.join(parts, " · ") }
+}
+
+priv fn State.show(mut s: State, restart: bool) {
+    if !s.visible() { return }
+    if s.preview.story != s.open.story { s.values = [] }
+    s.preview.show(s.open.story, restart, s.born)
+    if s.preview.start { s.actions = [] }
+}
+
+pub fn State.controls(s: State) -> Vec<Control> {
+    if s.here() is .Some(e) { s.catalog.components[e.component].controls.clone() } else { [] }
+}
+
+/// What a control shows: what is being written in it, or how the field is.
+pub fn State.value(s: State, name: str) -> str {
+    if s.draft is .Some(draft) && draft.name == name { return draft.text.clone() }
+    value_of(s.values, name) ?? value_of(s.open.values, name) ?? ""
+}
+
+/// The page writes the address without a new place in the history.
+priv fn State.write(mut s: State, mut cmds: web.Cmds<Msg>) {
+    s.unwritten = false
+    cmds.navigate(web.Route.href(s.open), web.NavigateOptions { replace: true })
+}
+
+priv fn State.told(mut s: State, words: str) {
+    if !words.starts_with(REPORT) {
+        s.preview.hear(words)
+        return
+    }
+    let .Ok(report) = try std.json.decode<Report>(words[REPORT.len()..words.len()]) else { return }
+    if report.story != s.open.story { return }
+    s.values = report.values
+    if !report.action.is_empty() { put_action(mut s.actions, report.action) }
+}
+
+priv const REPORT: str = "report "
+
+/// The place of a link of the list, for the focus.
+priv fn State.place(s: State, id: str) -> web.Id {
+    if s.catalog.entry(id) is .Some(e) { web.Id.root().child(s.catalog.components[e.component].id).child(id) } else { find_place() }
+}
+
+pub fn find_place() -> web.Id { web.Id.root().child(FIND) }
+
+priv fn State.heard(mut s: State, data: str, mut cmds: web.Cmds<Msg>) {
+    let .Ok(next) = try std.json.decode<Catalog>(data) else { return }
+    s.news(move next, mut cmds)
+}
+
+priv fn State.news(mut s: State, move next: Catalog, mut cmds: web.Cmds<Msg>) {
+    let compiled = s.catalog.building && !next.building
+    s.catalog = next
+    s.connected = true
+    if s.open.story.is_empty() && s.catalog.first() is .Some(e) {
+        s.open.story = e.id.clone()
+        s.write(mut cmds)
+    }
+    s.show(false)
+    // The link that had the keyboard may be gone.
+    if !s.at.is_empty() && s.at != FIND && s.catalog.entry(s.at) is .None && s.catalog.whole(s.at) is .None {
+        let first = s.found().get_cloned(0)
+        cmds.focus(if first is .Some(e) { s.place(e.id) } else { find_place() })
+    }
+    if compiled {
+        let broken: u64 = 0
+        for e in s.catalog.entries() { if e.problem is .Some(_) { broken += 1 } }
+        s.said = if s.catalog.problem is .Some(_) { "The app does not compile" } else if broken > 0 { "Compiled. $broken with errors" } else { "Compiled" }
+    }
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
+    match move msg {
+        .Heard(.Event { data, .. }) => { s.heard(data, mut cmds) }
+        .Heard(.Open) => {}
+        .Heard(_) => { s.connected = false }
+        .Went(address) => {
+            let next = s.filled(address)
+            if next == s.open { return }
+            if next.at("") != s.open.at("") { s.bar += 1 }
+            let other = next.values != s.open.values
+            s.open = next
+            s.draft = .None
+            s.unwritten = false
+            s.show(other)
+            s.said = s.title()
+        }
+        .Find(words) => {
+            s.words = words
+            let count = s.found().len()
+            s.said = if count == 1 { "1 story" } else { "$count stories" }
+        }
+        .At(place) => { s.at = place }
+        .Move(step) => {
+            let found = s.found()
+            let to = if s.at == FIND { 0 } else { step }
+            for i in 0..found.len() { if found[i].id == s.at { to = i.to_i64() + step } }
+            if to < 0 { cmds.focus(find_place()) }
+            else if to.to_u64() < found.len() { cmds.focus(s.place(found[to.to_u64()].id)) }
+        }
+        .Edge(last) => {
+            let found = s.found()
+            if !found.is_empty() { cmds.focus(s.place(found[if last { found.len() - 1 } else { 0 }].id)) }
+        }
+        .Enter => {
+            if s.found().get_cloned(0) is .Some(e) {
+                s.listing = false
+                cmds.navigate(web.Route.href(s.open.at(e.id)))
+            }
+        }
+        .Search => {
+            s.listing = true
+            cmds.focus(find_place())
+        }
+        .List(shown) => { s.listing = shown }
+        .Choose(name, value) => {
+            s.open.set(name, value)
+            s.show(false)
+            s.write(mut cmds)
+        }
+        .Restart => {
+            s.show(true)
+            s.said = "Restarted"
+        }
+        .Set(name, text) => {
+            s.draft = .None
+            for c in s.controls() {
+                if c.name != name { continue }
+                // Only what is written can be half done. The others follow the story.
+                if c.kind != "switch" && c.kind != "choice" { s.draft = .Some(Value { name: name.clone(), text: text.clone() }) }
+                if !c.refuses(text).is_empty() { continue }
+                put_value(mut s.values, name, text)
+                put_value(mut s.open.values, name, text)
+                s.show(false)
+                put_value(mut s.preview.set, name, text)
+                s.unwritten = true
+            }
+        }
+        .Leave => { s.draft = .None }
+        .Written => { s.write(mut cmds) }
+        .Reset => {
+            s.open.values = []
+            s.draft = .None
+            s.show(true)
+            s.write(mut cmds)
+            s.said = "Reset"
+        }
+        .Forget => { s.actions = [] }
+        .Told(words) => { s.told(words) }
+        .Quiet => {
+            // It answered before, so what was open until now may be what never ends.
+            let again = s.preview.answered
+            s.preview.lost = true
+            s.preview.silent = true
+            if again { s.show(true) } else { s.said = "The story does not answer" }
+        }
+    }
+}
+
+pub fn listen(s: State, mut sub: web.Subs<Msg>) {
+    if s.given.catalog is .None { sub.events("server", "/events") { move e => .Heard(e) } }
+    sub.route<Address, Msg>({ move a => .Went(a) })
+    sub.shortcut("k", .Search, web.ShortcutOptions { ctrl: !s.given.apple, meta: s.given.apple, ignore_inputs: false })
+    let p = s.preview
+    if p.waits() {
+        let asked = "${p.frame}-${p.asked}"
+        if p.loaded { sub.after("answer-$asked", std.time.millis(ANSWER_MS), .Quiet) } else { sub.after("load-$asked", std.time.millis(LOAD_MS), .Quiet) }
+    }
+    // A browser takes only so many new addresses in a while, and a text has many letters.
+    if s.unwritten { sub.after("address-${p.asked}", std.time.millis(WRITE_MS), .Written) }
+    // Only where they mean something, as they also move in a text, a radio and a page.
+    if s.at.is_empty() { return }
+    let keys = web.ShortcutOptions { ignore_inputs: false, repeat: true }
+    sub.shortcut("ArrowDown", .Move(1), keys)
+    if s.at == FIND {
+        sub.shortcut("Enter", .Enter, web.ShortcutOptions { ignore_inputs: false })
+        return
+    }
+    sub.shortcut("ArrowUp", .Move(-1), keys)
+    sub.shortcut("Home", .Edge(false), keys)
+    sub.shortcut("End", .Edge(true), keys)
+}
+
+pub fn app() -> web.App<State, Msg, str> { web.App.from("page", start, draw, on).on_mount(mounted).listen(listen) }
+
+/// What `blood-boot.js` of blood-web calls.
+@export("bw_call")
+pub fn bw_call(op: u32, h: u64, arg: u32, input: [u8], mut out: [u8]) -> u64 { web.host.dispatch(app(), op, h, arg, input, mut out) }

@@ -1,0 +1,33 @@
+namespace stories.sheet
+
+pub struct State { pub open: bool = false, pub genre: str = "Samba" }
+
+@derive(Eq)
+pub enum Msg { Open(bool), Pick(str) }
+
+pub fn closed() -> State { State {} }
+
+pub fn open() -> State { State { open: true } }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Open(open) => { s.open = open }
+        .Pick(genre) => {
+            s.genre = move genre
+            cmds.after(200.0, .Open(false))
+        }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    v.stack("stack") { v =>
+        v.screen("page", native.Screen { header: false }) { v =>
+            v.col("content", native.Style { padding_top: v.env.top + 16.0, padding_x: 20.0 }) { v => app.rubro.button(mut v, "open", s.genre, .Soft, .Open(true)) }
+        }
+        if s.open {
+            app.rubro.sheet(mut v, "genres", "Genre", .Open(false)) { v =>
+                for genre in ["Samba", "Soul", "Rock"] { app.rubro.button(mut v, genre, genre, .Soft, .Pick(genre.clone())) }
+            }
+        }
+    }
+}

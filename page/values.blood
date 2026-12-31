@@ -1,0 +1,87 @@
+/// The fields of the open story: what the controls show and change, and what the story sent.
+namespace page
+
+@derive(Eq, std.Json, web.Wire)
+pub struct Value { pub name: str, pub text: str }
+
+pub fn value_of(values: Vec<Value>, name: str) -> Option<str> {
+    for v in values { if v.name == name { return .Some(v.text.clone()) } }
+    .None
+}
+
+pub fn put_value(mut values: Vec<Value>, name: str, text: str) {
+    for i in 0..values.len() {
+        if values[i].name == name {
+            values[i].text = text.clone()
+            return
+        }
+    }
+    values.push(Value { name: name.clone(), text: text.clone() })
+}
+
+/// For the address of the story in the frame: `label=Hi&kind=Danger`.
+pub fn query_of(values: Vec<Value>) -> str {
+    let query = web.Form.new()
+    for v in values { query.add(v.name, v.text) }
+    query.to_urlencoded()
+}
+
+/// Why a text cannot be the value of a field, or nothing if it can. The gallery drops
+/// what does not fit, so the page has to say it.
+pub fn Control.refuses(c: Control, text: str) -> str {
+    let fits = match c.r#type {
+        "i8" => try { let _ = std.num.parse_i8(text)?; true } catch { _ => false }
+        "i16" => try { let _ = std.num.parse_i16(text)?; true } catch { _ => false }
+        "i32" => try { let _ = std.num.parse_i32(text)?; true } catch { _ => false }
+        "i64" => try { let _ = std.num.parse_i64(text)?; true } catch { _ => false }
+        "u8" => try { let _ = std.num.parse_u8(text)?; true } catch { _ => false }
+        "u16" => try { let _ = std.num.parse_u16(text)?; true } catch { _ => false }
+        "u32" => try { let _ = std.num.parse_u32(text)?; true } catch { _ => false }
+        "u64" => try { let _ = std.num.parse_u64(text)?; true } catch { _ => false }
+        "f32" | "f64" => try { let _ = std.num.parse_f64(text)?; true } catch { _ => false }
+        _ => true
+    }
+    if fits { "" }
+    else if c.kind == "number" { "Write a number, such as 1.5." }
+    else if c.r#type.starts_with("u") { "Write a whole number from 0 that fits in ${c.r#type}." }
+    else { "Write a whole number that fits in ${c.r#type}." }
+}
+
+/// A story that begins as `call` with the chosen values, to paste into its file.
+pub fn story_of(call: str, controls: Vec<Control>, values: Vec<Value>) -> str {
+    let out: Vec<str> = []
+    for c in controls {
+        if value_of(values, c.name) is .Some(text) && c.refuses(text).is_empty() { out.push("${c.name}: ${c.written(text)}") }
+    }
+    out.push("..$call()")
+    "pub fn my_story() -> State { State { ${std.text.join(out, ", ")} } }"
+}
+
+priv fn Control.written(c: Control, text: str) -> str {
+    match c.kind {
+        "text" => std.json.encode(text).replace("$$", "$$$$")
+        "choice" => ".$text"
+        "number" => if text.contains(".") || text.contains("e") { text.clone() } else { "$text.0" }
+        _ => text.clone()
+    }
+}
+
+/// The same thing sent again right after is one line with a count.
+@derive(Eq, web.Wire)
+pub struct Action { pub text: str, pub times: u64 }
+
+pub const MOST_ACTIONS: u64 = 50
+
+pub fn put_action(mut actions: Vec<Action>, text: str) {
+    let last = actions.len()
+    if last > 0 && actions[last - 1].text == text {
+        actions[last - 1].times += 1
+        return
+    }
+    actions.push(Action { text: text.clone(), times: 1 })
+    if actions.len() > MOST_ACTIONS { actions = actions.slice(1, actions.len()) }
+}
+
+/// What the gallery tells after a story opened, a control changed it or it was sent something.
+@derive(std.Json)
+pub struct Report { pub story: str, pub action: str = "", pub values: Vec<Value> = [] }

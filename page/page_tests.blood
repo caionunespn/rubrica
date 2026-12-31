@@ -1,0 +1,318 @@
+namespace page
+
+const COMPONENTS: str = r#"[{"id":"button","title":"Botão","file":"stories/button.blood","controls":[{"name":"label","type":"str","kind":"text"},{"name":"wide","type":"bool","kind":"switch"},{"name":"kind","type":"app.Kind","kind":"choice","choices":["Primary","Danger"]},{"name":"size","type":"u8","kind":"whole"},{"name":"gap","type":"f32","kind":"number"},{"name":"songs","type":"Vec<str>","kind":"none"}],"stories":[{"id":"button/primary","title":"Primary","about":"The main action.","line":10},{"id":"button/danger","title":"Danger","about":"","line":13,"problem":"button.blood:13 no"}]},{"id":"lost","title":"Lost","file":"stories/lost.blood","controls":[],"stories":[],"problem":"lost.blood:1 no"}]"#
+
+priv fn news(more: str) -> web.StreamEvent {
+    .Event { id: "", name: "message", data: "{\"name\":\"shop\",$more,\"components\":$COMPONENTS}" }
+}
+
+priv fn opened(query: str) -> web.TestApp<State, Msg> fails { std.NotFound } {
+    let t = web.TestApp.new(app(), "{\"host\":\"127.0.0.1\",\"port\":\":4871\"}", web.Env { path: "/", query: query.clone(), dark: false, now_ms: 5 })?
+    t.emit_event("server", news("\"building\":false,\"ready\":true"))
+    t
+}
+
+priv fn loaded(query: str) -> web.TestApp<State, Msg> fails { std.NotFound } {
+    let t = opened(query)?
+    t.send(.Told("loaded"))
+    t.send(.Told("shown ${t.state().preview.asked}"))
+    t
+}
+
+test "without an address it opens the first story that works" {
+    let t = opened("")?
+    let s = t.state()
+    assert s.open.story == "button/primary"
+    assert t.navigations()[0].0 == "/?story=button/primary&theme=light"
+    assert t.navigations()[0].1
+    assert s.title() == "Primary · Botão · shop"
+    assert t.render_html().contains("src=\"http://127.0.0.1:4871/preview/\"")
+}
+
+test "an address gives back what it was made of" {
+    let a = Address { story: "a b/ção&x", theme: "dark", dir: "rtl", text: "150", width: "320" }
+    let href = web.Route.href(a)
+    assert href.ends_with("&theme=dark&dir=rtl&text=150&width=320")
+    assert web.Route.parse<Address>(href) == .Some(a)
+    let odd = web.Route.parse<Address>("/?story=x&theme=blue&width=1") ?? Address {}
+    assert odd == Address { story: "x" }
+}
+
+test "the search takes every word, without accents" {
+    let t = opened("")?
+    t.send(.Find("DANGER botao"))
+    let found = t.state().found()
+    assert found.len() == 1 && found[0].id == "button/danger"
+    assert t.state().said == "1 story"
+    t.send(.Find("zzz"))
+    assert t.render_html().contains("No story matches “zzz”.")
+    t.send(.Find(""))
+    assert t.state().found().len() == 3
+}
+
+test "a setting changes the address and does not begin the story again" {
+    let t = loaded("")?
+    t.send(.Choose("theme", "dark"))
+    let s = t.state()
+    assert s.preview.ask(s.open) == "{\"id\":${s.preview.asked},\"story\":\"button/primary\",\"start\":false,\"values\":\"\",\"set\":\"\",\"theme\":\"dark\",\"dir\":\"ltr\",\"text\":100}"
+    assert t.navigations()[1].0 == "/?story=button/primary&theme=dark"
+    t.send(.Restart)
+    assert t.state().preview.start
+}
+
+test "what is asked before the frame has loaded still begins the story" {
+    let t = opened("")?
+    t.send(.Choose("dir", "rtl"))
+    assert t.state().preview.start
+}
+
+test "an address of the history sets the bar again" {
+    let t = loaded("")?
+    t.emit_route("/?story=button/primary&theme=light")
+    assert t.state().bar == 0
+    t.emit_route("/?story=button/primary&theme=dark")
+    assert t.state().bar == 1 && t.state().open.theme == "dark"
+}
+
+test "a story without an answer gets one more frame, at another address" {
+    let t = loaded("")?
+    t.send(.Restart)
+    t.tick("answer-1-2")
+    let p = t.state().preview.clone()
+    assert p.frame == 2 && p.host == "preview-5-2.localhost" && !p.silent
+    t.tick("load-2-3")
+    assert t.state().preview.silent && t.state().said == "The story does not answer"
+    assert t.render_html().contains("The story does not answer</h2>")
+    t.send(.Restart)
+    assert t.state().preview.frame == 3 && t.state().preview.host == "preview-5-3.localhost"
+}
+
+test "an answer to an older question does not end the wait" {
+    let t = loaded("")?
+    let old = t.state().preview.asked
+    t.send(.Restart)
+    t.send(.Told("shown $old"))
+    assert t.state().preview.waits()
+    t.send(.Told("shown ${old + 1}"))
+    assert !t.state().preview.waits()
+}
+
+test "after a story that stopped, another one gets a new frame" {
+    let t = loaded("")?
+    t.send(.Told("stopped 1"))
+    t.emit_event("server", news("\"building\":true,\"ready\":true"))
+    assert t.state().preview.frame == 1
+    t.send(.Restart)
+    assert t.state().preview.frame == 2 && t.state().preview.host == "127.0.0.1"
+}
+
+test "what does not compile is said, and the last version stays" {
+    let t = opened("?story=button/danger")?
+    assert t.render_html().contains("This story does not compile")
+    assert !t.state().visible()
+    t.emit_event("server", news("\"building\":false,\"ready\":true,\"problem\":\"app.blood:2 no\""))
+    assert t.render_html().contains("This is the last version that did")
+    assert t.state().visible()
+    let other = opened("?story=lost")?
+    assert other.render_html().contains("The stories of this file cannot be shown")
+    let gone = opened("?story=button/gone")?
+    assert gone.render_html().contains("There is no story at button/gone")
+}
+
+test "Enter in the search opens the first one found" {
+    let t = opened("")?
+    t.send(.At(FIND))
+    t.send(.Find("danger"))
+    t.shortcut("Enter", web.ShortcutOptions { ignore_inputs: false })
+    let last = t.navigations()[t.navigations().len() - 1]
+    assert last.0 == "/?story=button/danger&theme=light" && !last.1
+}
+
+priv fn report(action: str, values: str) -> Msg {
+    .Told("report {\"story\":\"button/primary\",\"action\":\"$action\",\"values\":[$values]}")
+}
+
+priv fn last_address(t: web.TestApp<State, Msg>) -> str { t.navigations()[t.navigations().len() - 1].0.clone() }
+
+test "the fields that a control changed go through the address" {
+    let a = Address { story: "button/primary", theme: "light", values: [
+        Value { name: "label", text: "Olá & até=já + 1%?" }
+        Value { name: "empty", text: "" }
+    ] }
+    let href = web.Route.href(a)
+    assert href.starts_with("/?story=button/primary&theme=light&c.label=")
+    assert href.ends_with("&c.empty=")
+    assert web.Route.parse<Address>(href) == .Some(a)
+}
+
+test "a control changes the open story and writes its address a little later" {
+    let t = loaded("")?
+    let written = t.navigations().len()
+    t.send(.Set("label", "Oi & tchau"))
+    let ask = t.state().preview.ask(t.state().open)
+    assert ask.contains("\"start\":false")
+    assert ask.contains("\"set\":\"label=Oi+%26+tchau\"") && ask.contains("\"values\":\"label=Oi+%26+tchau\"")
+    assert t.state().value("label") == "Oi & tchau"
+    assert t.navigations().len() == written
+    t.tick("address-${t.state().preview.asked}")
+    assert t.navigations().len() == written + 1 && t.navigations()[written].1
+    assert last_address(t) == "/?story=button/primary&theme=light&c.label=Oi+%26+tchau"
+    assert !t.state().unwritten
+    t.send(.Told("shown ${t.state().preview.asked}"))
+    t.send(.Choose("theme", "dark"))
+    assert query_of(t.state().preview.set) == "" && t.state().open.values.len() == 1
+}
+
+test "a number that does not fit is refused, and says why" {
+    let t = loaded("")?
+    t.send(report("", "{\"name\":\"size\",\"text\":\"4\"}"))
+    let asked = t.state().preview.asked
+    for wrong in ["", "x", "1.5", "-1", "256"] {
+        t.send(.Set("size", wrong.clone()))
+        assert t.state().preview.asked == asked && t.state().open.values.is_empty() && !t.state().unwritten
+        assert t.state().value("size") == wrong
+    }
+    let html = t.render_html()
+    assert html.contains("aria-invalid=\"true\"") && html.contains("aria-describedby=\"refused\"")
+    assert html.contains("id=\"refused\"") && html.contains("Write a whole number from 0 that fits in u8.")
+    t.send(.Leave)
+    assert t.state().value("size") == "4" && !t.render_html().contains("aria-invalid")
+    t.send(.Set("size", "255"))
+    assert query_of(t.state().preview.set) == "size=255" && !t.render_html().contains("aria-invalid")
+    t.send(.Set("gap", "wide"))
+    assert t.render_html().contains("Write a number, such as 1.5.")
+    t.send(.Set("gap", "1.5"))
+    assert t.state().open.values.len() == 2
+}
+
+test "a report shows how the fields are and what the story sent" {
+    let t = loaded("")?
+    t.send(report("", "{\"name\":\"label\",\"text\":\"Save\"},{\"name\":\"wide\",\"text\":\"true\"}"))
+    assert t.state().value("label") == "Save" && t.state().value("wide") == "true"
+    assert t.state().actions.is_empty()
+    t.send(report("press", "{\"name\":\"label\",\"text\":\"Saved\"}"))
+    assert t.state().value("label") == "Saved"
+    assert t.state().actions == [Action { text: "press", times: 1 }]
+    t.send(.Told("report {\"story\":\"button/danger\",\"action\":\"other\",\"values\":[]}"))
+    t.send(.Told("report {no"))
+    assert t.state().value("label") == "Saved" && t.state().actions.len() == 1
+}
+
+test "a switch follows the story after it was pressed" {
+    let t = loaded("")?
+    t.send(.Set("wide", "true"))
+    assert t.state().value("wide") == "true"
+    t.send(report("Close", "{\"name\":\"wide\",\"text\":\"false\"}"))
+    assert t.state().value("wide") == "false"
+}
+
+test "the same action again is counted, and only the last ones stay" {
+    let t = loaded("")?
+    t.send(report("press", ""))
+    t.send(report("press", ""))
+    t.send(report("Pick", ""))
+    t.send(report("press", ""))
+    assert t.state().actions.len() == 3 && t.state().actions[0].times == 2
+    assert t.render_html().contains("2 times")
+    for i in 0..60 { t.send(report("n$i", "")) }
+    assert t.state().actions.len() == MOST_ACTIONS
+    assert t.state().actions[MOST_ACTIONS - 1].text == "n59" && t.state().actions[0].text == "n10"
+    t.send(.Forget)
+    assert t.state().actions.is_empty() && t.render_html().contains("Nothing yet.")
+}
+
+test "Reset gives the story its own values again" {
+    let t = loaded("?story=button/primary&theme=light&c.label=Hi")?
+    assert t.state().preview.ask(t.state().open).contains("\"start\":true,\"values\":\"label=Hi\"")
+    t.send(report("press", ""))
+    t.send(.Set("size", "x"))
+    t.send(.Reset)
+    let s = t.state()
+    assert s.open.values.is_empty() && s.draft is .None && s.actions.is_empty() && !s.unwritten
+    assert s.preview.ask(s.open).contains("\"start\":true,\"values\":\"\"")
+    assert last_address(t) == "/?story=button/primary&theme=light"
+}
+
+test "another story starts with its own values and no actions" {
+    let t = web.TestApp.new(app(), "{}", web.Env { path: "/", query: "?story=button/primary&theme=light&c.label=Hi" })?
+    t.emit_event("server", .Event { id: "", name: "message", data: "{\"building\":false,\"ready\":true,\"components\":${COMPONENTS.replace(",\"problem\":\"button.blood:13 no\"", "")}}" })
+    t.send(.Told("loaded"))
+    t.send(report("press", "{\"name\":\"label\",\"text\":\"Hi\"}"))
+    assert t.render_html().contains("story=button/danger&amp;theme=light\"")
+    t.emit_route("/?story=button/danger&theme=light")
+    let s = t.state()
+    assert s.preview.story == "button/danger" && s.preview.start
+    assert s.values.is_empty() && s.actions.is_empty() && s.open.values.is_empty() && s.value("label") == ""
+}
+
+test "an address of the history with other values begins the story again" {
+    let t = loaded("?story=button/primary&theme=light&c.label=Hi")?
+    t.send(.Set("label", "Ho"))
+    assert !t.state().preview.start
+    t.emit_route("/?story=button/primary&theme=light")
+    let s = t.state()
+    assert s.preview.start && s.open.values.is_empty() && s.draft is .None && !s.unwritten
+    assert s.bar == 0
+}
+
+test "every kind of field has its control, and the others only their type" {
+    let t = loaded("")?
+    let html = t.render_html()
+    for name in ["label", "kind", "size", "gap"] { assert html.contains("name=\"$name\"") }
+    assert html.contains("<textarea") && html.contains("<select") && html.contains("type=\"checkbox\"")
+    assert html.contains(">Danger</option>")
+    assert html.contains("inputmode=\"numeric\"") && html.contains("inputmode=\"decimal\"")
+    assert html.contains("Vec&lt;str&gt;") && html.contains(" is set in the file.")
+    assert !html.contains("name=\"songs\"")
+}
+
+test "two controls that change before an answer both reach the story" {
+    let t = loaded("")?
+    t.send(.Set("label", "One"))
+    t.send(.Set("label", "Two"))
+    let first = t.state().preview.set.clone()
+    assert first == [Value { name: "label", text: "Two" }]
+    t.send(.Choose("dir", "rtl"))
+    assert t.state().preview.set == first
+    t.send(.Told("shown ${t.state().preview.asked}"))
+    t.send(.Choose("dir", "ltr"))
+    assert t.state().preview.set.is_empty()
+}
+
+test "a built site brings its stories and has the preview beside it" {
+    let given = "{\"host\":\"\",\"catalog\":{\"name\":\"shop\",\"building\":false,\"ready\":true,\"components\":$COMPONENTS}}"
+    let t = web.TestApp.new(app(), given, web.Env { path: "/shop/stories/", query: "?story=button/primary&theme=dark" })?
+    assert t.state().title() == "Primary · Botão · shop"
+    let html = t.render_html()
+    assert html.contains("src=\"preview/\"")
+    assert html.contains("href=\"/shop/stories/?story=button/")
+    assert !html.contains("Up to date")
+    t.send(.Told("loaded"))
+    t.send(.Quiet)
+    t.send(.Restart)
+    assert t.render_html().contains("src=\"preview/\"")
+}
+
+test "what the controls changed can be kept as a story" {
+    let t = loaded("")?
+    assert !t.render_html().contains("Keep as a story")
+    t.send(.Set("label", "Say \"hi\" for $$1"))
+    t.send(.Set("kind", "Danger"))
+    t.send(.Set("gap", "2"))
+    t.send(.Set("size", "x"))
+    assert t.render_html().contains("Paste it into stories/button.blood")
+    let s = t.state()
+    assert story_of("primary", s.controls(), s.open.values) == "pub fn my_story() -> State { State { label: \"Say \\\"hi\\\" for $$$$1\", kind: .Danger, gap: 2.0, ..primary() } }"
+}
+
+test "a component opens with all of its stories, and the settings reach each" {
+    let t = loaded("?story=button&theme=dark&text=150")?
+    let html = t.render_html()
+    assert t.state().title().starts_with("Botão")
+    assert html.contains("id=\"whole\"") && !html.contains("There is no story")
+    assert html.contains("theme=dark&amp;dir=ltr&amp;text=150#/button/primary")
+    assert html.contains("This story does not compile.")
+    assert !html.contains("#/button/danger\"")
+    t.emit_route("/?story=button/primary&theme=dark")
+    assert !t.render_html().contains("id=\"whole\"")
+}

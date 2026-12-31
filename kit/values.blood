@@ -1,0 +1,46 @@
+namespace kit
+
+/// One field of a story as a text, which a control of the catalog shows and changes.
+@derive(Eq, std.Json)
+pub struct Value { pub name: str, pub text: str }
+
+@derive(std.Json)
+pub struct Report { pub story: str, pub action: str, pub values: Vec<Value> }
+
+/// Tells the page around the preview how the story is now, and what it was sent, if it
+/// was. page/agent.js takes these lines out of the log.
+pub fn report<Msg>(mut cmds: native.Cmds<Msg>, story: str, action: str, move values: Vec<Value>) {
+    let line = std.json.encode(Report { story: story.clone(), action: action.clone(), values: move values })
+    cmds.log("historias $line")
+}
+
+/// Tells that the story is on the screen. One that never ends does not get here.
+pub fn drawn<Msg>(mut cmds: native.Cmds<Msg>) { cmds.log("historias drawn") }
+
+/// `web://button/primary?label=Hi` opens a story with other values, and `web://set?label=Hi`
+/// changes the open one. On a phone it starts with the scheme of the app, or `exp://`.
+pub fn asked(url: str) -> (str, Vec<Value>) {
+    let parts = after(url, "://").split("?")
+    let values: Vec<Value> = []
+    if parts.len() > 1 {
+        for pair in parts[1].split("&") {
+            let sides = pair.split("=")
+            if sides.len() == 2 { values.push(Value { name: plain(sides[0]), text: plain(sides[1]) }) }
+        }
+    }
+    (plain(parts[0]), values)
+}
+
+priv fn after(text: str, mark: str) -> str {
+    let at = text.find(mark) catch { _ => return text.clone() }
+    text[at + mark.len()..text.len()].clone()
+}
+
+priv fn plain(text: str) -> str {
+    let out = ""
+    let whole = try {
+        std.url.decode_component(text.replace("+", " "), mut out)?
+        true
+    } catch { _ => false }
+    if whole { out } else { text.clone() }
+}
