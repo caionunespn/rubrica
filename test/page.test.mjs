@@ -195,16 +195,15 @@ test('a plain native box is drawn without its name over it', async () => {
 })
 
 test('a story does not start where another one was scrolled to', async () => {
-  const top = (value) => chrome.until('the scroll', () => chrome.inside(`[...document.querySelectorAll('.bn-scroll')].map((box) => box.scrollTop).join()`), value)
+  const top = (value, before = '') => chrome.until('the scroll', () => chrome.inside(`${before}[...document.querySelectorAll('.bn-scroll')].map((box) => box.scrollTop).join()`), value)
   await open('?story=sortable/many&theme=light')
   await shows('Song 20')
-  const scroll = () => chrome.inside(`document.querySelector('.bn-scroll').scrollTop = 200`)
+  // A story that has just begun may not keep its scroll yet.
+  const scroll = () => top('200', `document.querySelector('.bn-scroll').scrollTop = 200; `)
   await scroll()
-  await top('200')
   await chrome.press('#restart')
   await top('0')
   await scroll()
-  await top('200')
   await chrome.press('[data-id="sortable/four"]')
   await shows('Jurema')
   await top('0')
