@@ -1,0 +1,13 @@
+namespace stories.badge
+
+pub struct State { pub text: str = "Last copy", pub tone: app.rubro.Tone = .Warning }
+
+pub fn warning() -> State { State {} }
+
+pub fn success() -> State { State { text: "Sent", tone: .Success } }
+
+pub fn danger() -> State { State { text: "Payment refused", tone: .Danger } }
+
+pub fn draw(s: State, mut v: native.View<kit.Event>) {
+    kit.page(mut v) { v => v.row("row", native.Style {}) { v => app.rubro.badge(mut v, "badge", s.text, s.tone) } }
+}

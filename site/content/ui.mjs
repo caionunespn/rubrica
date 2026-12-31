@@ -1,0 +1,33 @@
+// Short texts of the pages, in both languages.
+export const ui = {
+  en: {
+    lang: 'en', locale: 'en_US', other: 'pt', itself: 'English', path: '',
+    tagline: 'A component catalog for Blood Native',
+    skip: 'Skip to content', nav: 'Main', docs: 'Documentation', menu: 'Menu', theme: 'Dark mode',
+    copy: 'Copy', copied: 'Copied', failed: 'Not copied. Select the text', prev: 'Previous', next: 'Next', onPage: 'On this page',
+    noScript: 'This demo needs JavaScript.',
+    footer: 'Made by Caio Nunes. MIT license.',
+    apart: 'Rubrica is not part of Blood Native, blood-web or Storybook.',
+    repo: 'GitHub',
+    start: 'Getting started', use: 'Using it', project: 'Project',
+    introduction: 'Introduction', installation: 'Installation', stories: 'Writing stories', catalog: 'In the browser', phone: 'On the phone', testing: 'Testing', publishing: 'Publishing', commands: 'Commands', rubro: 'Case: Rubro', contributing: 'Contributing', changelog: 'Changelog',
+    soonTitle: 'Not on npm yet',
+    soonShort: 'Not on npm yet. The first version is ready.',
+    soon: 'The first version, 0.1.0, is ready and is not published yet. Until it is, the commands that use <code>npx rubrica</code> do not work.',
+  },
+  pt: {
+    lang: 'pt-BR', locale: 'pt_BR', other: 'en', itself: 'Português', path: 'pt/',
+    tagline: 'Um catálogo de componentes para Blood Native',
+    skip: 'Ir para o conteúdo', nav: 'Principal', docs: 'Documentação', menu: 'Menu', theme: 'Modo escuro',
+    copy: 'Copiar', copied: 'Copiado', failed: 'Não copiou. Selecione o texto', prev: 'Anterior', next: 'Próxima', onPage: 'Nesta página',
+    noScript: 'Esta demonstração precisa de JavaScript.',
+    footer: 'Feito por Caio Nunes. Licença MIT.',
+    apart: 'O Rubrica não faz parte do Blood Native, do blood-web nem do Storybook.',
+    repo: 'GitHub',
+    start: 'Primeiros passos', use: 'Como usar', project: 'Projeto',
+    introduction: 'Introdução', installation: 'Instalação', stories: 'Escrever histórias', catalog: 'No navegador', phone: 'No celular', testing: 'Testes', publishing: 'Publicar', commands: 'Comandos', rubro: 'Caso: Rubro', contributing: 'Contribuir', changelog: 'Mudanças',
+    soonTitle: 'Ainda não está no npm',
+    soonShort: 'Ainda não está no npm. A primeira versão está pronta.',
+    soon: 'A primeira versão, 0.1.0, está pronta e ainda não foi publicada. Até lá, os comandos com <code>npx rubrica</code> não funcionam.',
+  },
+}

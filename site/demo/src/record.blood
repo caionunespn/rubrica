@@ -1,0 +1,41 @@
+namespace app
+
+/// How many copies of a record are left.
+@derive(Eq)
+pub enum Stock { Plenty, Last, Gone }
+
+const SIDE: f32 = 208.0
+const DISC: f32 = 154.0
+
+priv fn sleeve<Msg>(mut v: native.View<Msg>, gone: bool) {
+    let t = rubro.theme(v.env.dark)
+    let _ = v.begin("sleeve", native.V_VIEW, native.Style { width: SIDE, height: SIDE, radius: 10.0, overflow: .Hidden, background: if gone { t.soft } else { t.accent } })
+    defer v.close()
+    if v.skips() { return }
+    v.space("disc", native.Style { position: .Absolute, left: 96.0, top: 27.0, width: DISC, height: DISC, radius: DISC / 2.0, background: native.rgb(0x17171A) })
+}
+
+priv fn price_and_stock<Msg>(mut v: native.View<Msg>, price: u64, stock: Stock) {
+    let _ = v.begin("facts", native.V_VIEW, native.Style { dir: .Row, align: .Center, gap: 10.0, wrap: true })
+    defer v.close()
+    if v.skips() { return }
+    v.text("price", "R$$ $price", native.Style { color: rubro.theme(v.env.dark).soft, font_size: 17.0, line_height: 23.0 })
+    match stock {
+        .Plenty => {}
+        .Last => rubro.badge(mut v, "stock", "Last copy", .Warning)
+        .Gone => rubro.badge(mut v, "stock", "Sold out", .Neutral)
+    }
+}
+
+/// A record for sale: its sleeve, its price and the way to buy it.
+pub fn record<Msg>(mut v: native.View<Msg>, key: str, title: str, price: u64, stock: Stock, move msg: Msg) {
+    let t = rubro.theme(v.env.dark)
+    let gone = stock == .Gone
+    let _ = v.begin(key, native.V_VIEW, native.Style { background: t.card, border_width: 1.0, border_color: t.line, radius: 16.0, padding: 20.0, gap: 12.0 })
+    defer v.close()
+    if v.skips() { return }
+    sleeve(mut v, gone)
+    v.text("title", title, native.Style { color: t.ink, font_size: 22.0, line_height: 28.0, weight: .Bold })
+    price_and_stock(mut v, price, stock)
+    rubro.button_with(mut v, "buy", if gone { "Sold out" } else { "Add to bag" }, .Primary, if gone { .Disabled } else { .Ready }, move msg)
+}

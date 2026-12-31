@@ -1,0 +1,23 @@
+name: Something is wrong
+description: The catalog or a command does not do what it should
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened, and what did you expect?
+      description: The smallest file of stories that shows it helps most. A picture too.
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: What did the terminal say?
+      render: text
+  - type: input
+    attributes:
+      label: Where?
+      placeholder: macOS 26 with Chrome, Expo Go on Android 16
+    validations: { required: true }
+  - type: input
+    attributes:
+      label: Versions of Rubrica, Blood and Blood Native
+      placeholder: Rubrica 0.1.0, Blood 0.0.23, Blood Native 0.2.2
+    validations: { required: true }

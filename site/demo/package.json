@@ -1,0 +1,9 @@
+{
+  "name": "record-shop",
+  "version": "0.0.0",
+  "private": true,
+  "main": "blood-native/entry",
+  "blood-native": {
+    "app": "src"
+  }
+}

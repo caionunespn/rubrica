@@ -1,0 +1,13 @@
+// Draws every page of the site with blood-web and with components of Rubro, which
+// `rubro add` put in `ui/`, as in any other app.
+Package {
+    name: "docs"
+    src: "."
+    entry: "docs.main"
+    deps: [
+        Dep { name: "web", source: .Git { url: "https://github.com/anomalyco/blood-web.git", rev: "e93683628cf707a47264ca13e3ffe94f2727557e", path: "pkg/web" }, caps: [] }
+        Dep { name: "web.build", source: .Git { url: "https://github.com/anomalyco/blood-web.git", rev: "e93683628cf707a47264ca13e3ffe94f2727557e", path: "pkg/web/build" }, caps: [.Fs, .Stdio] }
+    ]
+    caps: [.Fs, .Stdio, .Env]
+    test_caps: []
+}

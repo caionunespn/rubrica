@@ -1,13 +1,14 @@
-# rubrica
+<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://rubrica-ui.pages.dev/brand/wordmark-dark.svg"><img src="https://rubrica-ui.pages.dev/brand/wordmark-light.svg" alt="Rubrica" width="280"></picture></h1>
 
-Um catálogo dos componentes de um app feito com [Blood Native](https://github.com/erkamyaman/blood-native). Você escreve cada estado de um componente como uma função pequena em Blood. O `rubrica` mostra todos no navegador e no celular, deixa você mexer neles e testa cada um. [English](README.md)
+<p align="center">Um catálogo de componentes para <a href="https://github.com/erkamyaman/blood-native">Blood Native</a>.<br>Escreva cada estado de um componente como uma função pequena em Blood, e veja, mude e teste no navegador e no celular.</p>
 
-> [!WARNING]
-> Esta é a primeira versão. Ela usa partes do Blood Native que podem mudar, então uma versão nova dele pode quebrar o catálogo. Foi testado com o código da 0.2.2 e da 0.2.3, que ainda não está no npm.
+<p align="center"><a href="https://rubrica-ui.pages.dev/pt/"><b>Documentação</b></a> · <a href="https://rubrica-ui.pages.dev/demo/">Demonstração</a> · <a href="https://rubro-ui.pages.dev/stories/">O catálogo do Rubro</a> · <a href="CHANGELOG.md">Mudanças</a> · <a href="CONTRIBUTING.md">Contribuir</a> · <a href="README.md">English</a></p>
+
+<p align="center"><a href="https://rubrica-ui.pages.dev/demo/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://rubrica-ui.pages.dev/shots/catalog-light.png"><img src="https://rubrica-ui.pages.dev/shots/demo.webp" alt="O catálogo de uma loja de discos: uma história é escolhida na lista, o título e o estoque mudam nos controles, e o modo passa de claro para escuro" width="100%"></picture></a></p>
 
 ## Começar
 
-Na pasta do seu app:
+Na pasta de um app em Blood Native:
 
 ```sh
 npm install --save-dev rubrica
@@ -15,18 +16,17 @@ npx rubrica new . button
 npx rubrica dev
 ```
 
-O `new` cria `stories/button.blood`, que já funciona. Coloque o seu componente no `draw` e o catálogo acompanha cada vez que você salva. Não há nada para configurar.
+O `new` escreve `stories/button.blood`, que já funciona. Coloque o seu componente no `draw`, e o catálogo acompanha cada arquivo salvo. Não há nada para configurar.
 
-Você precisa do Node 22.13 e do que o Blood Native já pede para compilar. O `test` também precisa do Chrome.
-
-No Windows, o Blood Native 0.2.2 do npm não encontra o Blood. Até sair a próxima versão, instale pelo repositório dele.
+> [!WARNING]
+> O Rubrica ainda não está no npm, e esta é a primeira versão. Ele lê partes do Blood Native que podem mudar, então uma versão nova do Blood Native pode quebrar o Rubrica. O [CHANGELOG](CHANGELOG.md) lista cada mudança.
 
 ## Uma história
 
 ```blood
 namespace stories.button
 
-/// Cada campo `pub` vira um controle.
+/// Cada campo `pub` é um controle.
 pub struct State {
     pub label: str = "Salvar"
     pub kind: app.ButtonKind = .Primary
@@ -42,70 +42,60 @@ pub fn draw(s: State, mut v: native.View<kit.Event>) {
 }
 ```
 
-- Uma `pub fn` que não recebe nada e devolve um `State` é uma história. O texto acima dela aparece junto.
-- Um campo `str`, `bool`, número ou `enum` sem dados pode ser mudado no catálogo.
-- `kit.Event` serve para o componente que só precisa mostrar o que envia. Para um que guarda algo, escreva o seu `Msg` e o seu `on`, como em um app.
-- `kit.page` dá espaço em volta. Não use em um componente que é a tela inteira.
+Toda `pub fn` que devolve um `State` é uma história. [Escrever histórias](https://rubrica-ui.pages.dev/pt/stories/) tem o resto: os tipos que ganham controle, os componentes que lembram algo e as pastas.
+
+## O que sai dela
+
+- **Um catálogo no navegador.** Busca, um controle para cada valor e o que o componente enviou. Modo claro e escuro, texto da direita para a esquerda, letras grandes e três larguras. O endereço guarda tudo, então o link abre exatamente o que você vê.
+- **As mesmas histórias no celular.** O `rubrica phone` mostra todas no Expo Go, com lista e busca. Cada história tem um link próprio.
+- **Um teste de cada história.** O `rubrica test` procura problemas de acessibilidade com o [axe-core](https://github.com/dequelabs/axe-core) e compara cada história com a foto dela, se você tirou uma. Os seus testes em Blood rodam junto.
+- **Um site.** O `rubrica build` escreve o catálogo em arquivos para qualquer servidor de páginas.
+- **Erros que ficam onde estão.** Um componente que não compila mostra a mensagem do compilador, e os outros continuam.
+
+## Feito com o Rubrica
+
+O [Rubro](https://github.com/caionunespn/rubro), uma biblioteca de componentes de interface, tem todos os seus componentes de Blood Native em [um catálogo](https://rubro-ui.pages.dev/stories/): 36 componentes e as cores deles, em 120 histórias. [Como foi feito](https://rubrica-ui.pages.dev/pt/rubro/).
+
+<a href="https://rubro-ui.pages.dev/stories/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://rubrica-ui.pages.dev/shots/rubro-dark.png"><img src="https://rubrica-ui.pages.dev/shots/rubro-light.png" alt="O catálogo do Rubro, com um calendário" width="100%"></picture></a>
 
 ## Comandos
 
 | Comando | O que faz |
 | --- | --- |
 | `rubrica new [pasta] componente` | Começa as histórias de um componente |
-| `rubrica dev [pasta] [componente...]` | Mostra o catálogo e atualiza quando você salva |
-| `rubrica phone [pasta] [componente...]` | Mostra as histórias no Expo Go, com lista e busca |
-| `rubrica test [pasta] [componente...]` | Abre cada história, no claro e no escuro, e procura problemas |
-| `rubrica test --update` | Tira fotos novas para comparar |
-| `rubrica build [pasta] --out site` | Grava o catálogo como arquivos para qualquer servidor |
-| `rubrica index [pasta]` | Encontra as histórias e compila uma vez |
+| `rubrica dev [pasta] [componente...]` | Mostra o catálogo, de novo a cada arquivo salvo |
+| `rubrica phone [pasta] [componente...]` | Mostra as histórias no Expo Go |
+| `rubrica test [pasta] [componente...]` | Abre cada história, no claro e no escuro, e procura problemas. `--update` tira fotos novas |
+| `rubrica build [pasta] --out site` | Escreve o catálogo como um site |
+| `rubrica index [pasta]` | Acha as histórias e compila uma vez |
 
 Com os nomes dos componentes, só eles são compilados, o que é mais rápido: `rubrica dev . button`.
 
-## No navegador
+## Requisitos
 
-- O endereço guarda a história, os ajustes e os valores mudados. Quem abre o link vê o mesmo que você.
-- O nome de um componente abre todas as histórias dele lado a lado.
-- O que você mudou nos controles pode ser copiado como uma história nova, em Blood.
-- Uma história que trava não derruba a página. A que não compila mostra a mensagem do compilador, e as outras continuam.
+| | |
+| --- | --- |
+| Blood Native | 0.2.2 ou mais novo |
+| Node | 22.13 ou mais novo |
+| Chrome | Só para o `rubrica test` |
+| Expo Go | Só para o `rubrica phone` |
+| Testado em | Linux e macOS a cada mudança, Windows com a próxima versão do Blood Native e um Galaxy A07 com Android |
+| Não testado em | iPhone |
 
-O navegador mostra a prévia do Blood Native, não um celular.
-
-## No celular
-
-```sh
-npx rubrica phone . button sheet
-```
-
-O que vem depois de `--` vai para o `expo start`. Pelo cabo: `npx rubrica phone . -- --localhost`.
-
-Cada história tem um link: o endereço que o Expo mostra, depois `/--/` e o nome dela, com valores se quiser: `exp://192.168.0.5:8081/--/button/primary?label=Oi`. Se uma história não compila, o celular continua com a última versão boa. Ao salvar, a mesma história abre de novo, do começo.
-
-## Testes
-
-O `rubrica test` falha quando uma história não responde, quando o [axe-core](https://github.com/dequelabs/axe-core) acha um problema de acessibilidade ou quando ela ficou diferente da foto. As fotos são opcionais e ficam em `stories/pictures`, uma pasta por sistema, porque cada um desenha o texto de um jeito.
-
-O que a pessoa faz com o componente é testado em Blood, em um arquivo ao lado das histórias, e o `rubrica test` roda também:
-
-```blood
-namespace stories.field
-
-test "an email that is not one is refused" {
-    let t = native.Test.open_in<State, Msg>(empty(), native.Env {}, draw, on)
-    t.type_text("page/email/input", "ana")
-    t.tap("page/check")
-    assert t.app.state.wrong
-}
-```
-
-Um problema que você aceita vai em `stories/accepted.json`, com a história e as regras: `{ "item/switch": ["nested-interactive"] }`. O axe acha só uma parte do que pode estar errado. Nada disso substitui o TalkBack ou o VoiceOver.
+No Windows, o Blood Native 0.2.2 do npm não encontra o Blood. Até a próxima versão, instale a partir do repositório dele ou use o WSL.
 
 ## O que ele não faz
 
-- Só Blood Native. Componentes de blood-web não aparecem.
+- Só mostra componentes do Blood Native, não os do blood-web.
 - Não tem plugins nem páginas de texto.
-- A foto de uma história é a do navegador, não a do iOS ou do Android.
+- O navegador mostra a prévia do Blood Native, não um celular, e a foto de uma história é a do navegador.
 - O `rubrica phone` não monta um app que usa outros pacotes de Blood além do Blood Native.
+- O axe acha só uma parte do que pode estar errado. Ele não substitui o TalkBack nem o VoiceOver.
 
-Nos livros antigos, as rubricas eram os títulos em tinta vermelha.
+## Contribuir
 
-Licença MIT. A página contém partes do blood-web, veja [page/NOTICE](page/NOTICE).
+Correções, ideias e perguntas são bem-vindas, em português ou inglês. Os passos estão no [CONTRIBUTING.md](CONTRIBUTING.md), em inglês.
+
+## Licença
+
+[MIT](LICENSE). A página do catálogo contém partes do blood-web, também MIT, listadas em [page/NOTICE](page/NOTICE). O Rubrica não faz parte do Blood Native, do blood-web nem do Storybook.

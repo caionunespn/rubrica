@@ -4,3 +4,8 @@ dist/
 .rubrica/
 workspace.blood
 !page/workspace.blood
+!site/app/workspace.blood
+site/app/data.json
+.blood/
+.wrangler/
+*.tgz

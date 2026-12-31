@@ -33,7 +33,10 @@
     "test": "node --test --test-concurrency=2 \"test/*.test.mjs\"",
     "test:blood": "node test/blood.mjs",
     "test:page": "cd page && blood test",
-    "test:package": "node test/package.mjs"
+    "test:package": "node test/package.mjs",
+    "site": "node site/build.mjs",
+    "site:open": "node site/serve.mjs",
+    "test:site": "node --test site/site.test.mjs"
   },
   "dependencies": {
     "axe-core": "4.14.1"
@@ -41,5 +44,7 @@
   "peerDependencies": {
     "blood-native": ">=0.2.2"
   },
-  "keywords": ["blood", "blood-lang", "blood-native", "components", "stories", "catalog", "visual-testing", "accessibility"]
+  "keywords": ["blood", "blood-lang", "blood-native", "components", "stories", "catalog", "visual-testing", "accessibility"],
+  "homepage": "https://rubrica-ui.pages.dev/",
+  "bugs": "https://github.com/caionunespn/rubrica/issues"
 }

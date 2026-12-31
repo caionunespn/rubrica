@@ -1,0 +1,240 @@
+namespace docs
+
+priv fn label_of(l: Language, path: str) -> str {
+    for group in l.words.groups {
+        for item in group.items { if item.path == path { return item.label.clone() } }
+    }
+    ""
+}
+
+pub fn doc_page(d: Data, l: Language, at: u64, files: Files) -> str {
+    let p = l.pages[at]
+    let w = l.words
+    frame(d, l, About { path: "${p.path}/", title: p.title.clone(), name: p.name.clone(), description: p.description.clone(), card: p.card.clone(), facts: p.facts.clone(), look: "doc" }, files) { v =>
+        v.div(class: "shell") { v =>
+            menu(d, w, p.path, mut v)
+            v.main(id: "content", tab: .Skip) { v =>
+                v.div(class: "intro") { v =>
+                    v.h1 { v => v.text(p.name) }
+                    if !p.lead.is_empty() { v.p(class: "lead") { v => raw(mut v, p.lead) } }
+                }
+                v.el("article") { v => for i in 0..p.blocks.len() { block(d, w, p.blocks[i], mut v) } }
+                v.div(class: "end") { v =>
+                    raw(mut v, d.signature)
+                    v.span { v => v.text("Rubrica ${d.version}") }
+                }
+                let label = "${w.previous}, ${w.next}"
+                v.nav(class: "steps", label: label) { v =>
+                    if at > 0 { step(d, l, l.pages[at - 1].path, w.previous, "prev", mut v) }
+                    if at + 1 < l.pages.len() { step(d, l, l.pages[at + 1].path, w.next, "next", mut v) }
+                }
+            }
+            if p.places.len() > 2 {
+                v.nav(class: "toc", label: w.on_page) { v =>
+                    v.h2 { v => v.text(w.on_page) }
+                    v.ul { v => for place in p.places { v.li { v => v.link("#${place.id}") { v => raw(mut v, place.html) } } } }
+                }
+            }
+        }
+    }
+}
+
+priv fn step(d: Data, l: Language, path: str, text: str, look: str, mut v: web.View<()>) {
+    v.link("${d.base}${l.words.path}$path/", class: look) { v =>
+        v.span { v => v.text(text) }
+        v.text(label_of(l, path))
+    }
+}
+
+priv fn menu(d: Data, w: Words, here: str, mut v: web.View<()>) {
+    v.nav(class: "side", label: w.docs) { v =>
+        v.el("details") { v =>
+            v.el("summary") { v => v.text(w.menu) }
+            v.div { v =>
+                for group in w.groups {
+                    v.h2 { v => v.text(group.title) }
+                    v.ul { v =>
+                        for item in group.items {
+                            v.li { v =>
+                                v.link("${d.base}${w.path}${item.path}/") { v =>
+                                    if item.path == here { v.attr("aria-current", "page") }
+                                    v.text(item.label)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn block(d: Data, w: Words, block: Block, mut v: web.View<()>) {
+    match block {
+        .Html(html) => raw(mut v, html)
+        .Command(text) => command(w, text, mut v)
+        .Output(html) => v.div(class: "code run") { v => code_text(mut v, html) }
+        .Code(code) => {
+            v.div(class: "code") { v =>
+                v.div(class: "bar") { v =>
+                    v.span { v => v.text(code.file) }
+                    copy_button(w, code.text, mut v)
+                }
+                code_text(mut v, code.html)
+            }
+        }
+        .Note(note) => rubro.banner(mut v, "note", .Neutral, note.title, "") { v => v.div(class: "note") { v => raw(mut v, note.html) } }
+        .Table(table) => table_of(table, mut v)
+        .Shot(s) => shot(d, s, false, mut v)
+    }
+}
+
+// On a small screen the CSS turns the rows into blocks, which would hide the table
+// from a screen reader without the roles.
+priv fn table_of(t: Table, mut v: web.View<()>) {
+    v.el("table", class: "plain", role: "table") { v =>
+        v.el("thead", role: "rowgroup") { v =>
+            v.el("tr", role: "row") { v =>
+                for head in t.heads {
+                    v.el("th", role: "columnheader") { v =>
+                        v.attr("scope", "col")
+                        v.text(head)
+                    }
+                }
+            }
+        }
+        v.el("tbody", role: "rowgroup") { v =>
+            for row in t.rows {
+                v.el("tr", role: "row") { v =>
+                    for i in 0..row.len() {
+                        if i == 0 {
+                            v.el("th", role: "rowheader") { v =>
+                                v.attr("scope", "row")
+                                raw(mut v, row[i])
+                            }
+                        } else {
+                            v.el("td", role: "cell") { v => raw(mut v, row[i]) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn home_page(d: Data, l: Language, files: Files) -> str {
+    let w = l.words
+    let h = l.home
+    frame(d, l, About { path: "", title: h.title.clone(), name: "Rubrica", description: h.description.clone(), card: h.card.clone(), facts: h.facts.clone(), look: "home" }, files) { v =>
+        v.main(id: "content", tab: .Skip) { v =>
+            v.section(class: "hero") { v =>
+                v.h1 { v => v.text(h.h1) }
+                v.div(class: "words") { v =>
+                    v.p(class: "lead") { v => raw(mut v, h.lead) }
+                    command(w, h.command, mut v)
+                    if !h.soon.is_empty() { v.p(class: "soon") { v => v.text(h.soon) } }
+                    v.p(class: "ways") { v =>
+                        v.link("${d.base}${w.path}installation/") { v => v.text(h.first) }
+                        v.link("${d.base}${w.path}stories/") { v => v.text(h.read) }
+                    }
+                }
+            }
+            plate(d, w, h.plate, mut v)
+            for i in 0..h.parts.len() { part(d, w, h.parts[i], mut v) }
+            v.section(class: "case") { v =>
+                v.div { v =>
+                    v.div(class: "words") { v =>
+                        v.h2 { v => v.text(h.case_title) }
+                        raw(mut v, h.case_html)
+                        v.p(class: "ways") { v =>
+                            v.link(h.case_url, class: "do-it") { v => v.text(h.case_open) }
+                            v.link("${d.base}${w.path}rubro/") { v => v.text(h.case_read) }
+                        }
+                    }
+                    v.link(h.case_url, class: "wide", label: h.case_open) { v => shot(d, h.case_shot, false, mut v) }
+                }
+            }
+            v.section(class: "part tried") { v =>
+                v.div(class: "words") { v =>
+                    v.h2 { v => v.text(h.tried_title) }
+                    raw(mut v, h.tried_html)
+                }
+                v.el("table") { v =>
+                    v.el("tbody") { v =>
+                        for t in h.tried {
+                            v.el("tr") { v =>
+                                v.el("th") { v =>
+                                    v.attr("scope", "row")
+                                    v.text(t.place)
+                                    v.el("small") { v => v.text(t.about) }
+                                }
+                                v.el("td") { v => rubro.badge(mut v, "state", t.state, if t.ok { .Success } else { .Neutral }) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The file on the left is the real one. The script opens its stories in the frame, and
+/// writes in the code what a control would change.
+priv fn plate(d: Data, w: Words, p: Plate, mut v: web.View<()>) {
+    v.section(class: "plate", label: p.label) { v =>
+        v.el("figure", class: "sheet") { v =>
+            v.el("figcaption") { v => v.text(p.file) }
+            for row in p.rows {
+                v.div(class: if row.story.is_empty() { "row" } else { "row tale" }) { v =>
+                    if !row.story.is_empty() {
+                        v.attr("data-tale", row.story)
+                        v.el("button", class: "rubric") { v =>
+                            v.attr("type", "button")
+                            v.attr("data-story", row.story)
+                            v.attr("aria-pressed", "false")
+                            v.text(row.note)
+                        }
+                    } else if !row.note.is_empty() {
+                        v.p { v => raw(mut v, row.note) }
+                    }
+                    v.div(class: "lines") { v => raw(mut v, row.html) }
+                }
+            }
+        }
+        v.div(class: "stand") { v =>
+            v.el("iframe", title: p.live) { v => v.attr("src", "${d.base}${p.preview}") }
+            v.el("noscript") { v => v.text(w.no_script) }
+            v.div(class: "under") { v =>
+                v.p(class: "sent") { v =>
+                    v.text("${p.sent} ")
+                    v.el("output") { v =>
+                        v.attr("data-sent", "")
+                        v.text(p.nothing)
+                    }
+                }
+                v.link("${d.base}${p.open_url}") { v =>
+                    v.attr("data-open", "")
+                    v.text(p.open)
+                }
+            }
+        }
+    }
+}
+
+priv fn part(d: Data, w: Words, p: Part, mut v: web.View<()>) {
+    v.section(class: if p.phone.is_empty() { "part" } else { "part held" }) { v =>
+        v.div(class: "words") { v =>
+            v.h2 { v => v.text(p.title) }
+            raw(mut v, p.html)
+            v.p(class: "ways") { v => v.link("${d.base}${w.path}${p.more_path}") { v => v.text(p.more) } }
+        }
+        if p.phone.is_empty() {
+            v.el("figure", class: "proof") { v =>
+                v.div(class: "code run") { v => code_text(mut v, p.output) }
+                v.el("figcaption") { v => v.text(p.caption) }
+            }
+        } else {
+            phone(w, "${d.base}${p.phone}", p.phone_title, mut v)
+        }
+    }
+}

@@ -1,0 +1,17 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State { pub bag: u64 = 0 }
+
+@derive(Eq)
+pub enum Msg { Add }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    let _ = cmds
+    match move msg { .Add => { s.bag += 1 } }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    let _ = s
+    v.col("page", native.Style { padding_x: 20.0, padding_top: v.env.top + 20.0 }) { v => record(mut v, "record", "Racional", 120, .Plenty, .Add) }
+}

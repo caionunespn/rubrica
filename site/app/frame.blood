@@ -1,0 +1,201 @@
+namespace docs
+
+// What is around every page: the head, the bar at the top and the foot.
+
+/// The addresses of the files that all pages load.
+pub struct Files {
+    pub styles: str
+    pub script: str
+}
+
+/// What the head and the other language need to know about a page.
+priv struct About {
+    path: str
+    title: str
+    name: str
+    description: str
+    card: str
+    facts: str
+    look: str
+}
+
+priv fn raw(mut v: web.View<()>, html: str) { v.html(web.Html.trusted(html)) }
+
+priv fn property(name: str, content: str) -> web.Head.Tag {
+    web.Head.Tag { kind: "meta", attrs: [("property", name.clone()), ("content", content.clone())] }
+}
+
+priv fn link(rel: str, href: str, more: (str, str)) -> web.Head.Tag {
+    let (name, value) = more
+    let tag = web.Head.Tag.link(rel, href)
+    if name.is_empty() { tag } else { web.Head.Tag.attr(move tag, name, value) }
+}
+
+priv fn head_tags(d: Data, files: Files) -> Vec<web.Head.Tag> {
+    [
+        web.Head.Tag { kind: "script", attrs: [], body: d.early.clone() }
+        web.Head.Tag.meta("color-scheme", "light dark")
+        web.Head.Tag { kind: "link", attrs: [("rel", "preload"), ("href", "${d.base}fonts/atkinson.woff2"), ("as", "font"), ("type", "font/woff2"), ("crossorigin", "")] }
+        web.Head.Tag.link("stylesheet", files.styles)
+        web.Head.Tag { kind: "script", attrs: [("src", files.script.clone()), ("type", "module")] }
+        link("icon", "${d.base}favicon.svg", ("type", "image/svg+xml"))
+        link("icon", "${d.base}favicon.png", ("sizes", "48x48"))
+        web.Head.Tag.link("apple-touch-icon", "${d.base}touch-icon.png")
+    ]
+}
+
+priv fn frame(d: Data, l: Language, about: About, files: Files, body: (mut web.View<()>) -> ()) -> str {
+    let w = l.words
+    let address = "${d.origin}${d.base}${w.path}${about.path}"
+    let other = "${d.origin}${d.base}${w.other_path}${about.path}"
+    let english = if w.path.is_empty() { address.clone() } else { other.clone() }
+    let more = head_tags(d, files)
+    // `canonical` of web.Head writes nothing in this version of blood-web.
+    more.push(link("canonical", address, ("", "")))
+    more.push(link("alternate", address, ("hreflang", w.lang.clone())))
+    more.push(link("alternate", other, ("hreflang", w.other_lang.clone())))
+    more.push(link("alternate", english, ("hreflang", "x-default")))
+    let image = "${d.origin}${d.base}${about.card}"
+    let said = if about.path.is_empty() { "Rubrica. ${w.tagline}" } else { "${about.name}. ${about.description}" }
+    let cards: [(str, str); 11] = [
+        ("og:type", "website"), ("og:site_name", "Rubrica"), ("og:locale", w.locale.clone()), ("og:locale:alternate", w.other_locale.clone())
+        ("og:title", about.title.clone()), ("og:description", about.description.clone()), ("og:url", address.clone()), ("og:image", move image)
+        ("og:image:width", "1200"), ("og:image:height", "630"), ("og:image:alt", move said)
+    ]
+    for (name, content) in cards { more.push(property(name, content)) }
+    more.push(web.Head.Tag.meta("twitter:card", "summary_large_image"))
+    more.push(web.Head.Tag { kind: "script", attrs: [("type", "application/ld+json")], body: about.facts.clone() })
+    web.page(web.Head { title: about.title, description: about.description, lang: w.lang, more: move more }) { v =>
+        v.div(class: about.look) { v =>
+            v.link("#content", class: "skip") { v => v.text(w.skip) }
+            top(d, l, about.path, mut v)
+            body(mut v)
+            foot(d, l, mut v)
+            v.leaf("p", id: "said", class: "rubro-unseen", role: "status")
+        }
+    }
+}
+
+priv fn top(d: Data, l: Language, path: str, mut v: web.View<()>) {
+    let w = l.words
+    v.header(class: "top") { v =>
+        v.link("${d.base}${w.path}", class: "brand") { v => raw(mut v, d.wordmark) }
+        v.nav(label: w.nav) { v =>
+            v.ul { v =>
+                for group in w.groups {
+                    for item in group.items {
+                        if !item.top { continue }
+                        v.li { v =>
+                            v.link("${d.base}${w.path}${item.path}/") { v =>
+                                if path.starts_with(item.path) { v.attr("aria-current", "true") }
+                                v.text(item.label)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        v.div(class: "tools") { v =>
+            v.link("${d.base}${w.other_path}${path}", class: "tool") { v =>
+                v.attr("lang", w.other_lang)
+                v.attr("hreflang", w.other_lang)
+                v.attr("data-short", w.other_short)
+                v.text(w.other_name)
+            }
+            v.el("button", class: "tool", label: w.theme) { v =>
+                v.attr("type", "button")
+                v.attr("data-theme-button", "")
+                v.attr("aria-pressed", "false")
+                raw(mut v, d.sun)
+            }
+        }
+    }
+}
+
+priv fn foot(d: Data, l: Language, mut v: web.View<()>) {
+    let w = l.words
+    v.footer(class: "foot") { v =>
+        v.div { v =>
+            raw(mut v, d.wordmark)
+            v.p { v => v.text(w.footer) }
+            v.p { v => v.text(w.apart) }
+        }
+        v.ul { v =>
+            for group in w.groups {
+                for item in group.items { v.li { v => v.link("${d.base}${w.path}${item.path}/") { v => v.text(item.label) } } }
+            }
+            for place in w.places { v.li { v => v.link(place.path) { v => v.text(place.label) } } }
+        }
+    }
+}
+
+/// A host serves this one page for any address, so it speaks both languages.
+pub fn missing_page(d: Data, files: Files) -> str {
+    let title = "${d.missing.title} · Rubrica"
+    web.page(web.Head { title, description: d.missing.parts[0].lead, noindex: true, more: head_tags(d, files) }) { v =>
+        v.div(class: "missing") { v =>
+            v.main { v =>
+                v.link(d.base, class: "brand") { v => raw(mut v, d.wordmark) }
+                for i in 0..d.missing.parts.len() {
+                    let part = d.missing.parts[i]
+                    v.section(lang: part.lang) { v =>
+                        v.el(if i == 0 { "h1" } else { "h2" }) { v => v.text(part.title) }
+                        v.p { v => v.text(part.lead) }
+                        v.p(class: "ways") { v =>
+                            v.link("${d.base}${part.path}") { v => v.text(part.home) }
+                            v.link("${d.base}${part.path}installation/") { v => v.text(part.docs) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The gallery of a phone, running in a frame.
+priv fn phone(w: Words, src: str, title: str, mut v: web.View<()>) {
+    v.el("figure", class: "phone") { v =>
+        v.el("iframe", title: title) { v =>
+            v.attr("loading", "lazy")
+            v.attr("src", src)
+        }
+        v.el("noscript") { v => v.text(w.no_script) }
+    }
+}
+
+/// The button in the bar changes the mode too. The browser loads only the one it shows.
+priv fn shot(d: Data, s: Shot, eager: bool, mut v: web.View<()>) {
+    v.el("figure", class: "shot") { v =>
+        for mode in ["light", "dark"] {
+            v.el("img", class: mode) { v =>
+                if !eager { v.attr("loading", "lazy") }
+                v.attr("alt", s.alt)
+                v.attr("width", "${s.width}")
+                v.attr("height", "${s.height}")
+                v.attr("src", "${d.base}shots/${s.name}-$mode.png")
+            }
+        }
+        if !s.caption.is_empty() { v.el("figcaption") { v => raw(mut v, s.caption) } }
+    }
+}
+
+/// `text` goes to the clipboard. The script does it, and says so.
+priv fn copy_button(w: Words, text: str, mut v: web.View<()>) {
+    v.div(class: "copy") { v =>
+        v.attr("data-copy", text)
+        v.attr("data-done", w.copied)
+        v.attr("data-failed", w.failed)
+        rubro.button(mut v, "copy", w.copy, .Soft, ())
+    }
+}
+
+priv fn command(w: Words, text: str, mut v: web.View<()>) {
+    v.div(class: "code cmd") { v =>
+        v.pre(tab: .Yes) { v => v.code { v => v.text(text) } }
+        copy_button(w, text, mut v)
+    }
+}
+
+priv fn code_text(mut v: web.View<()>, html: str) {
+    v.pre(tab: .Yes) { v => v.code { v => raw(mut v, html) } }
+}

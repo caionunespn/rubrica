@@ -1,0 +1,20 @@
+namespace stories.record
+
+pub struct State {
+    pub title: str = "Racional"
+    pub price: u64 = 120
+    pub stock: app.Stock = .Plenty
+}
+
+/// Ready to send today.
+pub fn in_stock() -> State { State {} }
+
+/// The badge says to hurry.
+pub fn last_one() -> State { State { title: "Fruto Proibido", stock: .Last } }
+
+/// Nothing to press any more.
+pub fn sold_out() -> State { State { title: "Clara Nunes", stock: .Gone } }
+
+pub fn draw(s: State, mut v: native.View<kit.Event>) {
+    kit.page(mut v) { v => app.record(mut v, "record", s.title, s.price, s.stock, .Did("add")) }
+}
