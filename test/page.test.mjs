@@ -11,7 +11,8 @@ import { buildPage } from '../lib/page.mjs'
 import { serve } from '../lib/serve.mjs'
 import { openChrome } from '../lib/chrome.mjs'
 
-const CTRL = 2
+// Control, or Command on a Mac, which is what the page listens to there.
+const SHORTCUT = process.platform === 'darwin' ? 4 : 2
 const example = fileURLToPath(new URL('../example', import.meta.url))
 process.env.BLOOD_NATIVE ??= fileURLToPath(new URL('../../blood-native/packages/blood-native', import.meta.url))
 const root = mkdtempSync(join(tmpdir(), 'historias-'))
@@ -98,7 +99,7 @@ test('it opens the first story and writes its address', async () => {
 })
 
 test('a story is found and opened with the keyboard alone', async () => {
-  await chrome.key('k', CTRL)
+  await chrome.key('k', SHORTCUT)
   assert.equal(await focus(), 'find')
   await chrome.type('field ERR')
   assert.equal(await chrome.read('[...document.querySelectorAll("nav li a")].filter((link) => link.checkVisibility()).map((link) => link.dataset.id).join()'), 'field/error')
@@ -161,7 +162,7 @@ test('the bar follows the address, also after it was used', async () => {
 })
 
 test('the arrow keys, Home and End go through the list only', async () => {
-  await chrome.key('k', CTRL)
+  await chrome.key('k', SHORTCUT)
   await chrome.key('ArrowDown')
   assert.equal(await focus(), 'button/primary')
   await chrome.key('End')
