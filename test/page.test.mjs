@@ -73,22 +73,27 @@ const write = async (name, words) => {
 const address = (wanted) => chrome.until('the address', () => chrome.read('location.search'), wanted)
 const actions = (...wanted) => chrome.until('the actions', () => chrome.read('[...document.querySelectorAll("#actions li")].map((line) => line.innerText.replace(/\\s+/g, " ").trim()).join("|")'), wanted.join('|'))
 /**
- * A click on something inside the preview, by an expression that finds it. Chrome gives the
- * first click to the page around a preview that has just opened, so it is made again until
- * the preview hears it.
+ * A click on something inside the preview, by an expression that finds it. On a Mac, Chrome
+ * gives a click to the page around a preview that it has not drawn yet. A picture makes it draw.
  */
 async function tap(found) {
-  const [x, y] = await chrome.inside(`(() => { const box = ${found}.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2] })()`)
-  const [left, top] = await chrome.read('(() => { const box = document.querySelector("iframe").getBoundingClientRect(); return [box.x, box.y] })()')
-  await chrome.inside('window.heard = false; addEventListener("mousedown", () => { heard = true }, { capture: true, once: true })')
   for (let tries = 0; tries < 10; tries++) {
+    await chrome.picture()
+    const [x, y] = await chrome.inside(`(() => {
+      const at = ${found}
+      window.heard = false
+      at.addEventListener('pointerdown', () => { heard = true }, { capture: true, once: true })
+      const box = at.getBoundingClientRect()
+      return [box.x + box.width / 2, box.y + box.height / 2]
+    })()`)
+    const [left, top] = await chrome.read('(() => { const box = document.querySelector("iframe").getBoundingClientRect(); return [box.x, box.y] })()')
     await chrome.click(left + x, top + y)
     for (let waits = 0; waits < 10; waits++) {
       if (await chrome.inside('heard')) return
       await pause(50)
     }
   }
-  throw new Error(`The preview heard no click on ${found}`)
+  throw new Error(`No click reached ${found}`)
 }
 const labelled = (words) => `[...document.querySelectorAll('#app *')].findLast((each) => each.textContent === '${words}')`
 /** What the preview holds is gone after a reload. */
@@ -282,7 +287,12 @@ test('the controls follow what is done in the story', async () => {
   await open('?story=field/empty&theme=light')
   await shows('We send the receipt here.')
   await shown('wrong', false)
-  await tap('document.querySelector("#app input")')
+  // Chrome may take the keyboard back from a preview that has just opened.
+  await chrome.until('the keyboard in the field', async () => {
+    await tap('document.querySelector("#app input")')
+    await pause(100)
+    return chrome.inside('document.hasFocus() && document.activeElement.matches("input")')
+  }, true)
   await chrome.type('ana')
   await shown('email', 'ana')
   await actions('Email("ana")')
