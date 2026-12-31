@@ -66,3 +66,5 @@ The texts are in `site/content`, in English and Portuguese: change both. `node s
 ## Releases
 
 Every change that people will notice gets a line in `CHANGELOG.md`, and its translation in `site/content/pt.mjs`. Until 1.0, a change in how stories are written raises the minor version.
+
+To release, change the version in `package.json`, push it, and make a release on GitHub with the tag `v` and the version. The workflow `release` then tests and packs it, waits for an approval, and publishes to npm. Run by hand in the Actions tab, it does the same without publishing.
