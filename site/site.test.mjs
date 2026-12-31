@@ -8,7 +8,7 @@ import { openChrome } from '../lib/chrome.mjs'
 import { site } from './config.mjs'
 
 const dist = fileURLToPath(new URL('dist', import.meta.url))
-const pages = existsSync(dist) ? readdirSync(dist, { recursive: true }).filter((path) => path.endsWith('.html') && !/^(demo|phone.preview)/.test(path)) : []
+const pages = existsSync(dist) ? readdirSync(dist, { recursive: true }).filter((path) => path.endsWith('.html') && !/^(demo|phone.preview|google)/.test(path)) : []
 const skip = !pages.length && 'build the site first'
 const html = (page) => readFileSync(join(dist, page), 'utf8')
 const idsOf = (page) => [...html(page).matchAll(/ id="([^"]+)"/g)].map(([, id]) => id)
@@ -27,12 +27,9 @@ test('every link goes somewhere', { skip }, () => {
   assert.deepEqual(missing, [])
 })
 
-test('nothing links to the repository before others can see it', { skip: skip || (site.released && 'it is open') }, () => {
-  assert.deepEqual(pages.filter((page) => html(page).includes(site.repo)), [])
-})
-
 test('search engines and social cards get what they need', { skip }, () => {
   const seen = new Map()
+  const cards = new Set()
   const sitemap = readFileSync(join(dist, 'sitemap.xml'), 'utf8')
   for (const page of pages.filter((path) => path !== '404.html')) {
     const text = html(page)
@@ -46,8 +43,17 @@ test('search engines and social cards get what they need', { skip }, () => {
     }
     const image = text.match(/property="og:image" content="([^"]+)"/)[1].slice(site.url.length)
     assert.ok(existsSync(join(dist, image)), `${page}: ${image} is missing`)
+    assert.ok(!cards.has(image), `${page} has the card of another page`)
+    cards.add(image)
     assert.ok(JSON.parse(text.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1])['@graph'].length >= 2)
   }
+})
+
+test('the demo has a title and a card', { skip }, () => {
+  const text = html('demo/index.html')
+  assert.match(text, /<title>[^<]+<\/title>/)
+  const [, image] = text.match(/property="og:image" content="([^"]+)"/)
+  assert.ok(existsSync(join(dist, image.slice(site.url.length))))
 })
 
 test('no page has an id twice', { skip }, () => {

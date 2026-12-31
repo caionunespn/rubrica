@@ -1,6 +1,6 @@
 name: An idea
 description: Something that the catalog should do
-labels: [idea]
+labels: [enhancement]
 body:
   - type: textarea
     attributes:

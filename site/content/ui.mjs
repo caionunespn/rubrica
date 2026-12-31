@@ -13,7 +13,10 @@ export const ui = {
     introduction: 'Introduction', installation: 'Installation', stories: 'Writing stories', catalog: 'In the browser', phone: 'On the phone', testing: 'Testing', publishing: 'Publishing', commands: 'Commands', rubro: 'Case: Rubro', contributing: 'Contributing', changelog: 'Changelog',
     soonTitle: 'Not on npm yet',
     soonShort: 'Not on npm yet. The first version is ready.',
-    soon: 'The first version, 0.1.0, is ready and is not published yet. Until it is, the commands that use <code>npx rubrica</code> do not work.',
+    soon: (steps) => `The first version, 0.1.0, is ready and is not published yet. Until it is, <code>npx rubrica</code> does not work. ${steps}.`,
+    soonSteps: 'Run it from its repository',
+    suffix: 'Rubrica for Blood Native',
+    demo: 'Three components and their ten stories, to open and change in the browser.',
   },
   pt: {
     lang: 'pt-BR', locale: 'pt_BR', other: 'en', itself: 'Português', path: 'pt/',
@@ -28,6 +31,8 @@ export const ui = {
     introduction: 'Introdução', installation: 'Instalação', stories: 'Escrever histórias', catalog: 'No navegador', phone: 'No celular', testing: 'Testes', publishing: 'Publicar', commands: 'Comandos', rubro: 'Caso: Rubro', contributing: 'Contribuir', changelog: 'Mudanças',
     soonTitle: 'Ainda não está no npm',
     soonShort: 'Ainda não está no npm. A primeira versão está pronta.',
-    soon: 'A primeira versão, 0.1.0, está pronta e ainda não foi publicada. Até lá, os comandos com <code>npx rubrica</code> não funcionam.',
+    soon: (steps) => `A primeira versão, 0.1.0, está pronta e ainda não foi publicada. Até lá, o <code>npx rubrica</code> não funciona. ${steps}.`,
+    soonSteps: 'Rode a partir do repositório',
+    suffix: 'Rubrica para Blood Native',
   },
 }

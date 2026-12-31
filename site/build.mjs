@@ -29,8 +29,19 @@ async function buildDemo(folder, options) {
   rmSync(join(dist, folder), { recursive: true, force: true })
   await writeSite(at('demo'), made, join(dist, folder))
 }
+// The demo is shared as a link of its own, so it needs a card too.
+function describeDemo() {
+  const file = join(dist, 'demo/index.html')
+  const [title, description, image] = ['A record shop in Rubrica', ui.en.demo, `${site.url}social/demo.png`]
+  const properties = { title, description, image, url: `${site.url}demo/`, type: 'website', site_name: 'Rubrica', 'image:width': 1200, 'image:height': 630, 'image:alt': `${title}. ${description}` }
+  writeFileSync(file, readFileSync(file, 'utf8').replace(/<title>.*?<\/title>/, () => `<title>${title}</title>
+<meta name="description" content="${description}">
+<meta name="twitter:card" content="summary_large_image">
+${Object.entries(properties).map(([name, value]) => `<meta property="og:${name}" content="${value}">`).join('\n')}`))
+}
 if (!process.argv.includes('--no-demo') || !existsSync(join(dist, 'phone/preview/app.wasm'))) {
   await buildDemo('demo', {})
+  describeDemo()
   await buildDemo('phone', { phone: true })
   const page = join(dist, 'phone/preview/index.html')
   writeFileSync(page, readFileSync(page, 'utf8').replace('</head>', '<style>.bn-scroll { scrollbar-width: none }</style>\n</head>'))
@@ -69,7 +80,7 @@ function helpers(lang) {
     plain: (text) => put('Output', escape(text)),
     run: (command, out) => put('Output', output(command, out)),
     note: (title, html) => put('Note', { title, html }),
-    soon: site.released ? '' : put('Note', { title: t.soonTitle, html: `<p>${t.soon}</p>` }),
+    soon: site.published ? '' : put('Note', { title: t.soonTitle, html: `<p>${t.soon(a(`${base}${t.path}contributing/`, t.soonSteps))}</p>` }),
     table: (heads, rows) => put('Table', { heads, rows: rows.map((row) => row.map(whole)) }),
     file: (name) => code(read(`demo/stories/${name}.blood`), `stories/${name}.blood`),
     shot: (name, alt, caption) => put('Shot', { name, alt, caption, width: 1440, height: 900 }),
@@ -87,25 +98,24 @@ function facts(lang, path, title, description) {
   const home = `${site.url}${t.path}`
   const address = `${home}${path && `${path}/`}`
   const graph = path ? [
-    { '@type': 'TechArticle', headline: title, description, url: address, inLanguage: t.lang, author: person, image: `${site.url}${card(lang)}` },
+    { '@type': 'TechArticle', headline: title, description, url: address, inLanguage: t.lang, author: person, image: `${site.url}${card(lang, path)}` },
     { '@type': 'BreadcrumbList', itemListElement: [['Rubrica', home], [title, address]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) },
   ] : [
     { '@type': 'WebSite', name: 'Rubrica', url: home, description, inLanguage: t.lang, author: person },
-    { '@type': 'SoftwareSourceCode', name: 'Rubrica', url: home, description, programmingLanguage: 'Blood', runtimePlatform: 'Blood Native', license: 'https://spdx.org/licenses/MIT.html', author: person, ...(site.released && { codeRepository: site.repo }) },
+    { '@type': 'SoftwareSourceCode', name: 'Rubrica', url: home, description, programmingLanguage: 'Blood', runtimePlatform: 'Blood Native', license: 'https://spdx.org/licenses/MIT.html', author: person, codeRepository: site.repo },
   ]
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replaceAll('<', '\\u003c')
 }
-const card = (lang) => `social-${lang}.png`
+const card = (lang, path) => (path ? `social/${lang}-${path}.png` : `social-${lang}.png`)
 
 const TOP = ['installation', 'stories', 'rubro']
-// Contributing begins with a clone, which others can make only when the repository is open.
-const PARTS = [['start', ['introduction', 'installation', 'stories']], ['use', ['catalog', 'phone', 'testing', 'publishing', 'commands']], ['project', ['rubro', ...(site.released ? ['contributing'] : []), 'changelog']]]
+const PARTS = [['start', ['introduction', 'installation', 'stories']], ['use', ['catalog', 'phone', 'testing', 'publishing', 'commands']], ['project', ['rubro', 'contributing', 'changelog']]]
 const paths = PARTS.flatMap(([, names]) => names)
 
 function pageOf(lang, path, { title, description, lead, html }) {
   const blocks = blocksOf(html)
   const places = blocks.flatMap(({ Html }) => [...(Html?.[0] ?? '').matchAll(/<h2 id="([^"]+)">(.*?)<\/h2>/g)].map(([, id, text]) => ({ id, html: text })))
-  return { path, title: `${title} · Rubrica`, name: title, description, lead: whole(lead), card: card(lang), facts: facts(lang, path, title, description), places, blocks }
+  return { path, title: `${title} · ${ui[lang].suffix}`, name: title, description, lead: whole(lead), card: card(lang, path), facts: facts(lang, path, title, description), places, blocks }
 }
 
 function changelog(lang) {
@@ -141,8 +151,8 @@ function plateOf(texts) {
 const shown = (name) => (name[0].toUpperCase() + name.slice(1)).replaceAll('_', ' ')
 
 const homeOf = (lang, page) => ({
-  title: page.title, description: page.description, facts: facts(lang, '', page.title, page.description), card: card(lang),
-  h1: page.h1, lead: whole(page.lead), command: 'npm install --save-dev rubrica', soon: site.released ? '' : ui[lang].soonShort, first: page.first, read: page.read,
+  title: page.title, description: page.description, facts: facts(lang, '', page.title, page.description), card: card(lang, ''),
+  h1: page.h1, lead: whole(page.lead), command: 'npm install --save-dev rubrica', soon: site.published ? '' : ui[lang].soonShort, first: page.first, read: page.read,
   plate: plateOf(page.plate),
   parts: page.parts.map((part) => ({ title: part.title, html: whole(part.html), more: part.more, more_path: part.path, output: part.output ? output(part.command, part.output) : '', caption: part.caption ?? '', phone: part.phone ? 'phone/preview/' : '', phone_title: part.phoneTitle ?? '' })),
   case_title: page.case.title, case_html: page.case.html, case_open: page.case.open, case_read: page.case.read, case_url: site.rubroCatalog,
@@ -161,7 +171,7 @@ const languages = [['en', en], ['pt', pt]].map(([lang, pages]) => {
       tagline: t.tagline, skip: t.skip, nav: t.nav, docs: t.docs, menu: t.menu, theme: t.theme,
       copy: t.copy, copied: t.copied, failed: t.failed, previous: t.prev, next: t.next, on_page: t.onPage, no_script: t.noScript, footer: t.footer, apart: t.apart,
       groups: PARTS.map(([title, names]) => ({ title: t[title], items: names.map((path) => ({ path, label: t[path], top: TOP.includes(path) })) })),
-      places: [...(site.released ? [[site.repo, t.repo]] : []), [`${site.rubro}${t.path}`, 'Rubro'], [site.bloodNative, 'Blood Native']].map(([path, label]) => ({ path, label, top: false })),
+      places: [[site.repo, t.repo], [`${site.rubro}${t.path}`, 'Rubro'], [site.bloodNative, 'Blood Native']].map(([path, label]) => ({ path, label, top: false })),
     },
     pages: paths.map((path) => pageOf(lang, path, path === 'changelog' ? { ...pages.changelog(), html: changelog(lang) } : pages[path](h))),
     home: homeOf(lang, pages.home(h)),
@@ -210,4 +220,8 @@ writeFileSync(join(dist, '_headers'), `/*
 /fonts/*
   Cache-Control: public, max-age=2592000
 `)
+// Cloudflare Pages drops .html from addresses with a redirect. Google asks for its file by the full name.
+writeFileSync(join(dist, `${site.google}.html`), `google-site-verification: ${site.google}.html`)
+writeFileSync(join(dist, '_redirects'), `/${site.google}.html /${site.google} 200\n`)
+writeFileSync(join(dist, `${site.indexNow}.txt`), site.indexNow)
 console.log(`Wrote ${dist}: ${all.length * 2 + 1} pages.`)

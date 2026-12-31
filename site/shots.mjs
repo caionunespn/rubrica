@@ -42,9 +42,17 @@ async function draw(html, width, height, file) {
   await pause(200)
   await save(file)
 }
-const shot = readFileSync(at('src/public/shots/catalog-light.png')).toString('base64')
+const pictureOf = (name) => readFileSync(at(`src/public/shots/${name}-light.png`)).toString('base64')
+const white = wordmark('fill="#fff"', 'fill="#fff"')
+const cardStyle = 'body { width: 1200px; height: 630px; overflow: hidden; background: #C4122F; color: #fff } h1 { margin: 0; line-height: 1.08; letter-spacing: -.02em; text-wrap: balance } img { position: absolute; left: 600px; top: 72px; width: 960px; border-radius: 12px }'
+const drawCard = (file, title, about, picture) => draw(page(`${white}<div><h1>${title}</h1><p>${about}</p></div><img src="data:image/png;base64,${pictureOf(picture)}">`, `${cardStyle} svg { position: absolute; left: 64px; top: 64px; height: 62px } div { position: absolute; left: 64px; bottom: 60px; width: 490px } h1 { font-size: 72px } p { margin: 22px 0 0; font-size: 28px; line-height: 1.35; text-wrap: pretty }`), 1200, 630, file)
+mkdirSync(at('src/public/social'), { recursive: true })
+// build.mjs leaves the texts of the pages here.
+const { languages } = JSON.parse(readFileSync(at('app/data.json'), 'utf8'))
+for (const { pages } of languages) for (const { card, name, description, path } of pages) await drawCard(card, name, description, path === 'rubro' ? 'rubro' : 'catalog')
+await drawCard('social/demo.png', 'A record shop', ui.en.demo, 'catalog')
 for (const lang of ['en', 'pt']) {
-  await draw(page(`<div>${wordmark('fill="#fff"', 'fill="#fff"')}<h1>${ui[lang].tagline}</h1></div><img src="data:image/png;base64,${shot}">`, 'body { width: 1200px; height: 630px; overflow: hidden; background: #C4122F; color: #fff } div { position: absolute; left: 64px; top: 72px; width: 470px } svg { height: 84px } h1 { margin: 64px 0 0; font-size: 60px; line-height: 1.08; letter-spacing: -.02em } img { position: absolute; left: 580px; top: 72px; width: 960px; border-radius: 12px }'), 1200, 630, `social-${lang}.png`)
+  await draw(page(`<div>${white}<h1>${ui[lang].tagline}</h1></div><img src="data:image/png;base64,${pictureOf('catalog')}">`, `${cardStyle} div { position: absolute; left: 64px; top: 72px; width: 490px } svg { height: 84px } h1 { margin-top: 64px; font-size: 60px }`), 1200, 630, `social-${lang}.png`)
 }
 for (const [file, size] of [['favicon.png', 48], ['touch-icon.png', 180]]) await draw(page(size === 180 ? icon.replace('rx="46"', '') : icon, 'svg { display: block; width: 100vw }'), size, size, file)
 if (chrome.errors.length) console.warn(chrome.errors)

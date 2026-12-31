@@ -94,7 +94,7 @@ No Windows, o Blood Native 0.2.2 do npm não encontra o Blood. Até a próxima v
 
 ## Contribuir
 
-Correções, ideias e perguntas são bem-vindas, em português ou inglês. Os passos estão no [CONTRIBUTING.md](CONTRIBUTING.md), em inglês.
+Correções, ideias e perguntas são bem-vindas, em português ou inglês. Os passos estão [no site](https://rubrica-ui.pages.dev/pt/contributing/) e, em inglês, no [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licença
 

@@ -32,6 +32,7 @@ try {
   run('build', '.', '--out', join(app, 'site'))
   assert.ok(existsSync(join(app, 'site/preview/app.wasm')))
   assert.ok(readFileSync(join(app, 'site/index.html'), 'utf8').includes('button/usual'))
+  assert.match(readFileSync(join(app, 'site/index.html'), 'utf8'), /<title>.+<\/title>/)
   console.log(`${files.length} files, all good with blood-native ${JSON.parse(readFileSync(join(app, 'node_modules/blood-native/package.json'), 'utf8')).version}: ${readdirSync(join(app, 'site')).join(', ')}`)
 } finally {
   rmSync(app, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
