@@ -15,7 +15,7 @@ import { openChrome } from '../lib/chrome.mjs'
 const SHORTCUT = process.platform === 'darwin' ? 4 : 2
 const example = fileURLToPath(new URL('../example', import.meta.url))
 process.env.BLOOD_NATIVE ??= fileURLToPath(new URL('../../blood-native/packages/blood-native', import.meta.url))
-const root = mkdtempSync(join(tmpdir(), 'historias-'))
+const root = mkdtempSync(join(tmpdir(), 'rubrica-'))
 const at = (path) => join(root, path)
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 let server
@@ -143,7 +143,7 @@ test('back goes to the story before', async () => {
   await chrome.read('history.back()')
   await title('Button / Primary')
   await shows('Save')
-  assert.equal(await chrome.read('document.title'), 'Primary · Button · historias-example')
+  assert.equal(await chrome.read('document.title'), 'Primary · Button · rubrica-example')
 })
 
 test('the bar follows the address, also after it was used', async () => {
@@ -271,6 +271,7 @@ test('the controls follow what is done in the story', async () => {
   await shows('We send the receipt here.')
   await shown('wrong', false)
   await tap('document.querySelector("#app input")')
+  await chrome.until('the keyboard in the field', () => chrome.inside('document.hasFocus() && document.activeElement.matches("input")'), true)
   await chrome.type('ana')
   await shown('email', 'ana')
   await actions('Email("ana")')

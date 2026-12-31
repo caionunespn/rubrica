@@ -19,7 +19,7 @@ jobs:
       BLOOD_NATIVE: ${{ github.workspace }}/blood-native/packages/blood-native
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { path: historias, persist-credentials: false }
+        with: { path: rubrica, persist-credentials: false }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { repository: erkamyaman/blood-native, path: blood-native, persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -37,4 +37,4 @@ jobs:
       - run: npm ci
         working-directory: blood-native
       - run: npm ci && npm run page && npm run test:page && npm run test:blood && npm test && npm run test:package
-        working-directory: historias
+        working-directory: rubrica

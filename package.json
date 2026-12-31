@@ -1,14 +1,14 @@
 {
-  "name": "historias",
+  "name": "rubrica",
   "version": "0.1.0",
   "private": true,
   "description": "A catalog of components for Blood Native: write stories in Blood, and see, change and test them in the browser and on the phone",
   "license": "MIT",
   "author": "Caio Nunes",
-  "repository": { "type": "git", "url": "git+https://github.com/caionunespn/historias.git" },
+  "repository": { "type": "git", "url": "git+https://github.com/caionunespn/rubrica.git" },
   "type": "module",
   "bin": {
-    "historias": "bin/historias.mjs"
+    "rubrica": "bin/rubrica.mjs"
   },
   "files": [
     "bin",

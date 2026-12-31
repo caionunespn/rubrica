@@ -57,7 +57,7 @@ page.addEventListener('focusin', ({ target }) => target.type === 'search' && tar
 
 // How `web.Wire` writes a `str`: the mark of the type, the length and the bytes.
 const STR = 'f0600d5d19836e82'
-// On a site that `historias build` made, the stories are in the page.
+// On a site that `rubrica build` made, the stories are in the page.
 const built = document.getElementById('catalog')
 const text = new TextEncoder().encode(JSON.stringify({
   ...(built && { catalog: JSON.parse(built.textContent) }),

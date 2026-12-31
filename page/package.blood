@@ -1,5 +1,5 @@
 // The page of the catalog. `npm run page` compiles it to page/dist, which is what
-// `historias dev` serves, so an app that uses the catalog does not compile it.
+// `rubrica dev` serves, so an app that uses the catalog does not compile it.
 Package {
     name: "page"
     src: "."

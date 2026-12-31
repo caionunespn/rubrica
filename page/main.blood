@@ -1,7 +1,7 @@
 namespace page
 
 /// What `bridge.js` knows and an app does not: where the preview is, and the keyboard. On a
-/// site that `historias build` made, there is no `host`, and the stories come with the page.
+/// site that `rubrica build` made, there is no `host`, and the stories come with the page.
 @derive(Eq, std.Json, web.Wire)
 pub struct Given {
     pub host: str = "127.0.0.1"

@@ -127,7 +127,7 @@ test "a link opens a story with other values" {
     t.open_link("web://button/primary?label=Send&kind=Danger&state=Sleeping")
     let said = reported(t)
     t.wait(1.0)
-    assert reported(t) == "[\"historias drawn\"]"
+    assert reported(t) == "[\"rubrica drawn\"]"
     assert t.text("page/button/label") == "Send"
     assert t.app.state.open is .Story0(at) && at.kind is .Danger && at.state is .Ready
     assert said.contains("\"story\":\"button/primary\",\"action\":\"\"")

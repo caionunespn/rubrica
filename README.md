@@ -1,6 +1,6 @@
-# historias
+# rubrica
 
-A catalog of the components of a [Blood Native](https://github.com/erkamyaman/blood-native) app. You write each state of a component as a small function in Blood. `historias` shows them in the browser and on the phone, lets you change them, and tests every one. [Português](LEIAME.md)
+A catalog of the components of a [Blood Native](https://github.com/erkamyaman/blood-native) app. You write each state of a component as a small function in Blood. `rubrica` shows them in the browser and on the phone, lets you change them, and tests every one. [Português](LEIAME.md)
 
 > [!WARNING]
 > This is a first version. It reads parts of Blood Native that are not promised to stay, so a new version of Blood Native can break it. It was tried with the code of 0.2.2 and of 0.2.3, which is not on npm yet.
@@ -10,9 +10,9 @@ A catalog of the components of a [Blood Native](https://github.com/erkamyaman/bl
 In the folder of your app:
 
 ```sh
-npm install --save-dev historias
-npx historias new . button
-npx historias dev
+npm install --save-dev rubrica
+npx rubrica new . button
+npx rubrica dev
 ```
 
 `new` writes `stories/button.blood`, which already works. Put your component in its `draw`, and the catalog follows every save. There is nothing to configure.
@@ -51,15 +51,15 @@ pub fn draw(s: State, mut v: native.View<kit.Event>) {
 
 | Command | What it does |
 | --- | --- |
-| `historias new [folder] component` | Begins the stories of a component |
-| `historias dev [folder] [component...]` | Shows the catalog, again after every save |
-| `historias phone [folder] [component...]` | Shows the stories in Expo Go, with a list and a search |
-| `historias test [folder] [component...]` | Opens every story, light and dark, and looks for problems |
-| `historias test --update` | Takes new pictures to compare with |
-| `historias build [folder] --out site` | Writes the catalog as files for any web server |
-| `historias index [folder]` | Finds the stories and compiles them once |
+| `rubrica new [folder] component` | Begins the stories of a component |
+| `rubrica dev [folder] [component...]` | Shows the catalog, again after every save |
+| `rubrica phone [folder] [component...]` | Shows the stories in Expo Go, with a list and a search |
+| `rubrica test [folder] [component...]` | Opens every story, light and dark, and looks for problems |
+| `rubrica test --update` | Takes new pictures to compare with |
+| `rubrica build [folder] --out site` | Writes the catalog as files for any web server |
+| `rubrica index [folder]` | Finds the stories and compiles them once |
 
-With the names of components, only those are compiled, which is faster: `historias dev . button`.
+With the names of components, only those are compiled, which is faster: `rubrica dev . button`.
 
 ## In the browser
 
@@ -73,18 +73,18 @@ The browser shows Blood Native's preview, not a phone.
 ## On the phone
 
 ```sh
-npx historias phone . button sheet
+npx rubrica phone . button sheet
 ```
 
-What comes after `--` goes to `expo start`. By cable: `npx historias phone . -- --localhost`.
+What comes after `--` goes to `expo start`. By cable: `npx rubrica phone . -- --localhost`.
 
 A story has a link of its own: the address that Expo shows, then `/--/` and its name, and values if you like: `exp://192.168.0.5:8081/--/button/primary?label=Hi`. A story that does not compile leaves the last version on the phone. A save opens the same story again, from its beginning.
 
 ## Tests
 
-`historias test` fails when a story does not answer, when [axe-core](https://github.com/dequelabs/axe-core) finds a problem of accessibility, or when it no longer looks like its picture. Pictures are optional. They are kept in `stories/pictures`, one folder for each system, as text is drawn differently on each.
+`rubrica test` fails when a story does not answer, when [axe-core](https://github.com/dequelabs/axe-core) finds a problem of accessibility, or when it no longer looks like its picture. Pictures are optional. They are kept in `stories/pictures`, one folder for each system, as text is drawn differently on each.
 
-What someone does with a component is tested in Blood, in a file beside the stories, and `historias test` runs it too:
+What someone does with a component is tested in Blood, in a file beside the stories, and `rubrica test` runs it too:
 
 ```blood
 namespace stories.field
@@ -104,7 +104,7 @@ A problem that you accept goes into `stories/accepted.json`, as the story and th
 - Only Blood Native. Components of blood-web are not shown.
 - No plugins and no pages of text.
 - A picture of a story is one of the browser, not of iOS or Android.
-- `historias phone` does not build an app that uses more packages of Blood than Blood Native.
+- `rubrica phone` does not build an app that uses more packages of Blood than Blood Native.
 
 ## Working on it
 
@@ -118,5 +118,7 @@ npm run test:package   # packs it and uses it in a new app, needs the network
 ```
 
 Set `BLOOD_NATIVE` to the folder of blood-native for these, or have its repository beside this one.
+
+In old books, rubrics were the titles in red ink. A rubric is also what something is judged by.
 
 MIT. The page contains parts of blood-web, see [page/NOTICE](page/NOTICE).

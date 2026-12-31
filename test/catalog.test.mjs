@@ -9,7 +9,7 @@ import { openCatalog } from '../lib/catalog.mjs'
 
 const example = fileURLToPath(new URL('../example', import.meta.url))
 process.env.BLOOD_NATIVE ??= fileURLToPath(new URL('../../blood-native/packages/blood-native', import.meta.url))
-const root = mkdtempSync(join(tmpdir(), 'historias-'))
+const root = mkdtempSync(join(tmpdir(), 'rubrica-'))
 const at = (path) => join(root, path)
 const read = (path) => readFileSync(at(path), 'utf8')
 let catalog
@@ -22,7 +22,7 @@ after(() => rmSync(root, { recursive: true, force: true }))
 
 const ids = (index) => index.components.flatMap(({ stories }) => stories.map(({ id }) => id))
 const broken = ({ components }) => components.flatMap(({ id, problem, stories }) => problem ? [id] : stories.filter((story) => story.problem).map((story) => story.id))
-const shown = () => [...read('.historias/build/gallery/main.blood').matchAll(/if id == "(.+?)"/g)].map(([, id]) => id)
+const shown = () => [...read('.rubrica/build/gallery/main.blood').matchAll(/if id == "(.+?)"/g)].map(([, id]) => id)
 
 function change(path, from, to) {
   const text = read(path)
@@ -35,7 +35,7 @@ async function working() {
   const { index, wasm } = await catalog.make()
   assert.equal(index.problem, undefined)
   assert.ok(existsSync(wasm))
-  assert.deepEqual(JSON.parse(read('.historias/index.json')), index)
+  assert.deepEqual(JSON.parse(read('.rubrica/index.json')), index)
   return index
 }
 

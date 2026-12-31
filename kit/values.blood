@@ -11,11 +11,11 @@ pub struct Report { pub story: str, pub action: str, pub values: Vec<Value> }
 /// was. page/agent.js takes these lines out of the log.
 pub fn report<Msg>(mut cmds: native.Cmds<Msg>, story: str, action: str, move values: Vec<Value>) {
     let line = std.json.encode(Report { story: story.clone(), action: action.clone(), values: move values })
-    cmds.log("historias $line")
+    cmds.log("rubrica $line")
 }
 
 /// Tells that the story is on the screen. One that never ends does not get here.
-pub fn drawn<Msg>(mut cmds: native.Cmds<Msg>) { cmds.log("historias drawn") }
+pub fn drawn<Msg>(mut cmds: native.Cmds<Msg>) { cmds.log("rubrica drawn") }
 
 /// `web://button/primary?label=Hi` opens a story with other values, and `web://set?label=Hi`
 /// changes the open one. On a phone it starts with the scheme of the app, or `exp://`.

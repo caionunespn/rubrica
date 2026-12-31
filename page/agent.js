@@ -2,9 +2,9 @@
 // done, and passes on what the gallery reports.
 {
   const ANSWER_MS = 100
-  const REPORT = 'historias '
+  const REPORT = 'rubrica '
   const { documentElement: root } = document
-  // Its own site, and in `historias dev` the two names that only this computer answers at.
+  // Its own site, and in `rubrica dev` the two names that only this computer answers at.
   const pages = [location.origin, ...['localhost', '127.0.0.1'].map((host) => `http://${host}:${location.port}`)]
   let page = null
   let last = 0

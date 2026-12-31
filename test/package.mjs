@@ -8,20 +8,20 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = fileURLToPath(new URL('..', import.meta.url))
-const app = mkdtempSync(join(tmpdir(), 'historias-package-'))
+const app = mkdtempSync(join(tmpdir(), 'rubrica-package-'))
 const env = { ...process.env }
 delete env.BLOOD_NATIVE
 const npm = (args, cwd) => execFileSync(`npm ${args}`, { cwd, env, shell: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
 const run = (...args) => {
-  console.log(`historias ${args.join(' ')}`)
-  const said = execFileSync(process.execPath, [join(app, 'node_modules/historias/bin/historias.mjs'), ...args], { cwd: app, env, encoding: 'utf8' })
+  console.log(`rubrica ${args.join(' ')}`)
+  const said = execFileSync(process.execPath, [join(app, 'node_modules/rubrica/bin/rubrica.mjs'), ...args], { cwd: app, env, encoding: 'utf8' })
   console.log(said.trim())
   return said
 }
 
 try {
   const [{ filename, files }] = JSON.parse(npm(`pack --json --ignore-scripts --pack-destination "${app}"`, here))
-  assert.ok(!files.some(({ path }) => /test|\.historias|_tests|page\/.*\.blood$/.test(path)), files.map(({ path }) => path).join('\n'))
+  assert.ok(!files.some(({ path }) => /test|\.rubrica|_tests|page\/.*\.blood$/.test(path)), files.map(({ path }) => path).join('\n'))
   writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'shop', private: true, main: 'blood-native/entry' }))
   cpSync(join(here, 'example/src'), join(app, 'src'), { recursive: true })
   npm(`install --no-audit --no-fund --legacy-peer-deps "${process.env.BLOOD_NATIVE_PACKAGE ?? 'blood-native@latest'}" "./${filename}"`, app)

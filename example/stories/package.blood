@@ -2,7 +2,7 @@ Package {
     name: "stories"
     deps: [
         Dep { name: "native", source: .Path { path: "../.blood-native/native" } }
-        Dep { name: "kit", source: .Path { path: "../.historias/kit" } }
+        Dep { name: "kit", source: .Path { path: "../.rubrica/kit" } }
         Dep { name: "app", source: .Path { path: "../src" } }
     ]
 }

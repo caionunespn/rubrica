@@ -7,7 +7,7 @@ import { galleryOf } from '../lib/gallery.mjs'
 import { hand, packageFolders, prepare } from '../lib/phone.mjs'
 
 function folder(t) {
-  const root = mkdtempSync(join(tmpdir(), 'historias-'))
+  const root = mkdtempSync(join(tmpdir(), 'rubrica-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   return root
 }
@@ -40,7 +40,7 @@ test('Expo gets an app with the options and the pictures of the real one', (t) =
 test('the gallery is one package, which follows the app and is written only when it changed', (t) => {
   const root = folder(t)
   const [build, app] = [join(root, 'phone'), join(root, 'expo')]
-  put(build, { 'src/a.blood': '1', 'src/package.blood': 'app', 'stories/b.blood': '1', 'stories/gone.blood': '1', '.historias/kit/c.blood': '1', 'gallery/main.blood': '1', 'gallery/package.blood': 'three packages' })
+  put(build, { 'src/a.blood': '1', 'src/package.blood': 'app', 'stories/b.blood': '1', 'stories/gone.blood': '1', '.rubrica/kit/c.blood': '1', 'gallery/main.blood': '1', 'gallery/package.blood': 'three packages' })
   hand(build, app, 'src')
   const files = () => bloodFiles(join(app, 'gallery'))
   assert.deepEqual(files(), ['kit/c.blood', 'main.blood', 'package.blood', 'source/a.blood', 'stories/b.blood', 'stories/gone.blood'])

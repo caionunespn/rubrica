@@ -12,7 +12,7 @@ const kit = readFileSync(new URL('../kit/embed.blood', import.meta.url), 'utf8')
 test('the kit is written for the blood-native that it is developed with', () => assert.equal(fit(kit, library), kit))
 
 function other(t, view, more = '') {
-  const root = mkdtempSync(join(tmpdir(), 'historias-'))
+  const root = mkdtempSync(join(tmpdir(), 'rubrica-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   mkdirSync(join(root, 'blood/native'), { recursive: true })
   writeFileSync(join(root, 'blood/native/view.blood'), `${view}\n${more}`)

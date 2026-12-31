@@ -9,20 +9,20 @@ import { phone } from '../lib/phone.mjs'
 import { serve } from '../lib/serve.mjs'
 import { writeSite } from '../lib/site.mjs'
 
-const HELP = `historias new [folder] component            begin the stories of a component
-historias dev [folder] [component...]     show the stories of an app, again after every save
+const HELP = `rubrica new [folder] component            begin the stories of a component
+rubrica dev [folder] [component...]     show the stories of an app, again after every save
   --port 4871
-historias phone [folder] [component...]   show them in Expo Go, with a list, again after every save
+rubrica phone [folder] [component...]   show them in Expo Go, with a list, again after every save
   -- --localhost                          what comes after -- goes to expo start
-historias test [folder] [component...]    open every story in Chrome and look for problems,
+rubrica test [folder] [component...]    open every story in Chrome and look for problems,
                                           and run the tests in stories/*_tests.blood
   --update                                take new pictures to compare with
-historias build [folder] [component...]   write the catalog as a site
-  --out .historias/site
-historias index [folder] [component...]   find the stories and compile them once
+rubrica build [folder] [component...]   write the catalog as a site
+  --out .rubrica/site
+rubrica index [folder] [component...]   find the stories and compile them once
 
 The folder is where the package.json of the app is. With components, only those are
-compiled, which is faster: historias dev . button`
+compiled, which is faster: rubrica dev . button`
 
 async function dev(root, only, port) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('--port has to be a number up to 65535.')
@@ -72,7 +72,7 @@ async function build(root, only, out) {
 
 async function start(root, [id]) {
   const file = begin(root, await toolsOf(root), id)
-  console.log(`${file} is new. See it with: historias dev ${relative(process.cwd(), root) || '.'}`)
+  console.log(`${file} is new. See it with: rubrica dev ${relative(process.cwd(), root) || '.'}`)
 }
 
 async function onPhone(root, only, args) {
@@ -93,7 +93,7 @@ try {
   else if (command === 'dev') await dev(root, only, Number(values.port))
   else if (command === 'phone') await onPhone(root, only, words.slice(end + 1))
   else if (command === 'test') await test(root, only, values.update)
-  else if (command === 'build') await build(root, only, values.out ? resolve(values.out) : join(root, '.historias/site'))
+  else if (command === 'build') await build(root, only, values.out ? resolve(values.out) : join(root, '.rubrica/site'))
   else if (command === 'index') await index(root, only)
   else {
     console.log(HELP)

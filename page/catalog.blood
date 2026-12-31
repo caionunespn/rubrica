@@ -1,4 +1,4 @@
-/// What the server says about the app: `.historias/index.json`, and how the build goes.
+/// What the server says about the app: `.rubrica/index.json`, and how the build goes.
 namespace page
 
 @derive(Eq, std.Json, web.Wire)

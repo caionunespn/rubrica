@@ -11,7 +11,7 @@ import { serve } from '../lib/serve.mjs'
 process.env.BLOOD_NATIVE ??= fileURLToPath(new URL('../../blood-native/packages/blood-native', import.meta.url))
 
 test('saves during a build get one more build, and only a new gallery reloads the preview', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'historias-'))
+  const root = mkdtempSync(join(tmpdir(), 'rubrica-'))
   for (const name of ['src', 'package.json']) cpSync(fileURLToPath(new URL(`../example/${name}`, import.meta.url)), join(root, name), { recursive: true })
   const wasm = join(root, 'out.wasm')
   let builds = 0

@@ -1,4 +1,4 @@
-// `historias test` and `historias build`, with one mistake of each kind in an app.
+// `rubrica test` and `rubrica build`, with one mistake of each kind in an app.
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -12,9 +12,9 @@ import { buildPage } from '../lib/page.mjs'
 import { TYPES } from '../lib/serve.mjs'
 
 const example = fileURLToPath(new URL('../example', import.meta.url))
-const bin = fileURLToPath(new URL('../bin/historias.mjs', import.meta.url))
+const bin = fileURLToPath(new URL('../bin/rubrica.mjs', import.meta.url))
 process.env.BLOOD_NATIVE ??= fileURLToPath(new URL('../../blood-native/packages/blood-native', import.meta.url))
-const root = mkdtempSync(join(tmpdir(), 'historias-'))
+const root = mkdtempSync(join(tmpdir(), 'rubrica-'))
 const at = (path) => join(root, path)
 const PLAIN = `namespace stories.plain
 
@@ -80,7 +80,7 @@ test('pictures are taken, are the same the next time, and tell a change', async 
   const other = await run('test', root, 'plain')
   assert.equal(other.code, 1)
   assert.match(other.text, /✗ plain\/box \(light\)\n {2}It looks different/)
-  assert.ok(existsSync(at('.historias/pictures/light/plain/box.png')))
+  assert.ok(existsSync(at('.rubrica/pictures/light/plain/box.png')))
   assert.equal((await run('test', root, 'plain', '--update')).code, 0)
   assert.equal((await run('test', root, 'plain')).code, 0)
 })
@@ -115,14 +115,14 @@ test('a test in Blood beside the stories is run, and one that fails is said', as
   cpSync(join(example, 'stories/field_tests.blood'), file)
   assert.equal(broken.code, 1)
   assert.match(broken.text, /an email that is not one is refused/)
-  assert.ok(!existsSync(at('.historias/build/stories/field_tests.blood')))
+  assert.ok(!existsSync(at('.rubrica/build/stories/field_tests.blood')))
 })
 
 test('new begins stories that work, also in an app without any, and takes no file away', async () => {
   const app = at('fresh')
   for (const name of ['src', 'package.json']) cpSync(join(example, name), join(app, name), { recursive: true })
   const lost = await run('index', app)
-  assert.match(lost.text, /Begin with: historias new/)
+  assert.match(lost.text, /Begin with: rubrica new/)
   assert.equal((await run('new', app, 'form/text_field')).code, 0)
   const made = await run('test', app)
   assert.equal(made.code, 0, made.text)
@@ -141,7 +141,7 @@ test('an app with a mistake gives no site', async () => {
   const { code, text } = await run('build', root, 'plain', 'typo')
   assert.equal(code, 1)
   assert.match(text, /Nothing was written/)
-  assert.ok(!existsSync(at('.historias/site')))
+  assert.ok(!existsSync(at('.rubrica/site')))
 })
 
 test('the site works from a folder of any server, with its links and controls', async () => {
