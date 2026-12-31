@@ -5,6 +5,7 @@ import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
+import { setTimeout as pause } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { openCatalog } from '../lib/catalog.mjs'
 import { buildPage } from '../lib/page.mjs'
@@ -71,11 +72,23 @@ const write = async (name, words) => {
 }
 const address = (wanted) => chrome.until('the address', () => chrome.read('location.search'), wanted)
 const actions = (...wanted) => chrome.until('the actions', () => chrome.read('[...document.querySelectorAll("#actions li")].map((line) => line.innerText.replace(/\\s+/g, " ").trim()).join("|")'), wanted.join('|'))
-/** A click on something inside the preview, by an expression that finds it. */
+/**
+ * A click on something inside the preview, by an expression that finds it. Chrome gives the
+ * first click to the page around a preview that has just opened, so it is made again until
+ * the preview hears it.
+ */
 async function tap(found) {
   const [x, y] = await chrome.inside(`(() => { const box = ${found}.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2] })()`)
   const [left, top] = await chrome.read('(() => { const box = document.querySelector("iframe").getBoundingClientRect(); return [box.x, box.y] })()')
-  await chrome.click(left + x, top + y)
+  await chrome.inside('window.heard = false; addEventListener("mousedown", () => { heard = true }, { capture: true, once: true })')
+  for (let tries = 0; tries < 10; tries++) {
+    await chrome.click(left + x, top + y)
+    for (let waits = 0; waits < 10; waits++) {
+      if (await chrome.inside('heard')) return
+      await pause(50)
+    }
+  }
+  throw new Error(`The preview heard no click on ${found}`)
 }
 const labelled = (words) => `[...document.querySelectorAll('#app *')].findLast((each) => each.textContent === '${words}')`
 /** What the preview holds is gone after a reload. */
@@ -271,7 +284,6 @@ test('the controls follow what is done in the story', async () => {
   await shows('We send the receipt here.')
   await shown('wrong', false)
   await tap('document.querySelector("#app input")')
-  await chrome.until('the keyboard in the field', () => chrome.inside('document.hasFocus() && document.activeElement.matches("input")'), true)
   await chrome.type('ana')
   await shown('email', 'ana')
   await actions('Email("ana")')
