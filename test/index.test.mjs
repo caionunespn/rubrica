@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { readDiagnostic, reached, withProblems } from '../lib/diagnostics.mjs'
 import { galleryOf } from '../lib/gallery.mjs'
 import { aboutOf, bodyOf, casesOf, choicesOf, fieldsOf, readComponents, split, titleOf } from '../lib/index.mjs'
+import { galleryPackage } from '../lib/workshop.mjs'
 
 test('fields are read with their texts, brackets and comments', () => {
   const text = 'namespace a;\n/// Of { one }\npub struct State {\n    pub a: str = "x, } y" // , pub no: str\n    pub b: Vec<str> = ["1", "2"], pub c: Map<str, u64>\n    hidden: bool = true\n    pub d: app.Kind = .One\n}'
@@ -92,4 +93,10 @@ test('the names of functions are read with and without their namespace', () => {
   assert.equal(read('')[0].problem, undefined)
   assert.equal(read('')[0].stories[0].id, 'a/one')
   assert.deepEqual(read('stories.a.'), read(''))
+})
+
+test('the gallery lists the packages of the stories, as it names their types', () => {
+  const text = galleryPackage('Package {\n    name: "stories"\n    deps: [\n        Dep { name: "native", source: .Path { path: "../.blood-native/native" } }\n        Dep { name: "shop", source: .Path { path: "../src" } }\n    ]\n}\n')
+  assert.match(text, /^Package \{\n {4}name: "gallery"/)
+  assert.deepEqual([...text.matchAll(/Dep \{ name: "(\w+)"/g)].map(([, name]) => name).sort(), ['kit', 'native', 'shop', 'stories'])
 })
