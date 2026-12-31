@@ -2,7 +2,7 @@
 
 Until 1.0, a minor version can change how stories are written.
 
-## 0.1.0 (not published yet)
+## 0.1.0 (31 December 2026)
 
 - The first version, with the commands `new`, `dev`, `phone`, `test`, `build` and `index`.
 - The page of the catalog has a search, controls for the values, what the component sent, light and dark mode, text from right to left, large letters and three widths.

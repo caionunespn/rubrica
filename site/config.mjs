@@ -4,7 +4,7 @@ export const site = {
   url: process.env.SITE_URL ?? 'https://rubrica-ui.pages.dev/',
   repo: 'https://github.com/caionunespn/rubrica',
   // True once the package is on npm. Until then the site says so.
-  published: false,
+  published: true,
   // The file that proves to Google Search Console who owns the address, and the key that
   // Bing and others ask for with IndexNow. Both are public by design.
   google: 'googlef522d59db993be6f',

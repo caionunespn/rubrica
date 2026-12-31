@@ -352,7 +352,7 @@ ${h.table(['Comando', 'O que testa'], [
 
 // CHANGELOG.md is in English. These are its lines.
 export const changes = {
-  'not published yet': 'ainda não publicada',
+  '31 December 2026': '31 de dezembro de 2026',
   'The first version, with the commands `new`, `dev`, `phone`, `test`, `build` and `index`.': 'A primeira versão, com os comandos `new`, `dev`, `phone`, `test`, `build` e `index`.',
   'The page of the catalog has a search, controls for the values, what the component sent, light and dark mode, text from right to left, large letters and three widths.': 'A página do catálogo tem busca, controles para os valores, o que o componente enviou, modo claro e escuro, texto da direita para a esquerda, letras grandes e três larguras.',
   'The same stories open in Expo Go, with a list and a search.': 'As mesmas histórias abrem no Expo Go, com lista e busca.',

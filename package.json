@@ -1,7 +1,6 @@
 {
   "name": "rubrica",
   "version": "0.1.0",
-  "private": true,
   "description": "A catalog of components for Blood Native: write stories in Blood, and see, change and test them in the browser and on the phone",
   "license": "MIT",
   "author": "Caio Nunes",

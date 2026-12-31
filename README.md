@@ -25,7 +25,7 @@ npx rubrica dev
 `new` writes `stories/button.blood`, which already works. Put your own component in its `draw`, and the catalog follows every save. There is nothing to configure.
 
 > [!WARNING]
-> Rubrica is not on npm yet, and this is its first version. It reads parts of Blood Native that are not promised to stay, so a new version of Blood Native can break it. The [changelog](CHANGELOG.md) lists every change.
+> This is the first version of Rubrica. It reads parts of Blood Native that are not promised to stay, so a new version of Blood Native can break it. The [changelog](CHANGELOG.md) lists every change.
 
 ## A story
 

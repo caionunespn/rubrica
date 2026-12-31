@@ -19,7 +19,7 @@ npx rubrica dev
 O `new` escreve `stories/button.blood`, que já funciona. Coloque o seu componente no `draw`, e o catálogo acompanha cada arquivo salvo. Não há nada para configurar.
 
 > [!WARNING]
-> O Rubrica ainda não está no npm, e esta é a primeira versão. Ele lê partes do Blood Native que podem mudar, então uma versão nova do Blood Native pode quebrar o Rubrica. O [CHANGELOG](CHANGELOG.md) lista cada mudança.
+> Esta é a primeira versão do Rubrica. Ele lê partes do Blood Native que podem mudar, então uma versão nova do Blood Native pode quebrar o Rubrica. O [CHANGELOG](CHANGELOG.md) lista cada mudança.
 
 ## Uma história
 
