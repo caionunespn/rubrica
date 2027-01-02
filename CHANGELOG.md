@@ -2,6 +2,10 @@
 
 Until 1.0, a minor version can change how stories are written.
 
+## Unreleased
+
+- Stories in a folder, such as `stories/charts/`, have the name of the folder above them in the list.
+
 ## 0.1.0 (31 December 2026)
 
 - The first version, with the commands `new`, `dev`, `phone`, `test`, `build` and `index`.

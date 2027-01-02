@@ -64,25 +64,38 @@ priv fn list(s: State, mut v: web.View<Msg>) {
         v.el("kbd", decorative: true) { v => v.text(if s.given.apple { "⌘K" } else { "Ctrl K" }) }
     }
     let found = s.found()
+    let groups: Vec<str> = [""]
+    for of in s.catalog.components {
+        let g = group_of(of.id)
+        if !g.is_empty() && !groups.contains(g) { groups.push(g) }
+    }
     v.nav(label: "Stories") { v =>
-        for i in 0..s.catalog.components.len() {
-            let of = s.catalog.components[i]
-            let here: Vec<Entry> = []
-            for e in found { if e.component == i { here.push(e.clone()) } }
-            if here.is_empty() { continue }
-            v.section(key: of.id) { v =>
-                v.h2 { v =>
-                    if of.stories.is_empty() { v.text(of.title) }
-                    else {
-                        v.link(web.Route.href(s.open.at(of.id))) { v =>
-                            if of.id == s.open.story { v.aria(.Current("page")) }
-                            v.on_click(.List(false))
-                            v.text(of.title)
-                            v.span(class: "unseen") { v => v.text(", all stories") }
+        for g in groups {
+            let shown_group = false
+            for i in 0..s.catalog.components.len() {
+                let of = s.catalog.components[i]
+                if group_of(of.id) != g { continue }
+                let here: Vec<Entry> = []
+                for e in found { if e.component == i { here.push(e.clone()) } }
+                if here.is_empty() { continue }
+                if !g.is_empty() && !shown_group {
+                    v.p(class: "group") { v => v.text(group_title(g)) }
+                    shown_group = true
+                }
+                v.section(key: of.id) { v =>
+                    v.h2 { v =>
+                        if of.stories.is_empty() { v.text(of.title) }
+                        else {
+                            v.link(web.Route.href(s.open.at(of.id))) { v =>
+                                if of.id == s.open.story { v.aria(.Current("page")) }
+                                v.on_click(.List(false))
+                                v.text(of.title)
+                                v.span(class: "unseen") { v => v.text(", all stories") }
+                            }
                         }
                     }
+                    v.ul { v => for e in here { v.li { v => line(s, e, mut v) } } }
                 }
-                v.ul { v => for e in here { v.li { v => line(s, e, mut v) } } }
             }
         }
     }
@@ -90,6 +103,18 @@ priv fn list(s: State, mut v: web.View<Msg>) {
     v.p(id: "none", hidden: !found.is_empty() || (asked.is_empty() && s.catalog.building)) { v =>
         v.text(if asked.is_empty() { "No stories yet. Add a file to stories/ with a `pub fn` that gives back a `State`." } else { "No story matches “$asked”." })
     }
+}
+
+priv fn group_of(id: str) -> str {
+    let parts = id.split("/")
+    if parts.len() > 1 { parts[0].clone() } else { "" }
+}
+
+priv fn group_title(group: str) -> str {
+    let spaced = group.replace("_", " ")
+    if spaced.is_empty() { return spaced }
+    let first = std.text.decode_char(spaced, 0)
+    "${std.text.upper(spaced[0..first.len])}${spaced[first.len..spaced.len()]}"
 }
 
 priv fn line(s: State, e: Entry, mut v: web.View<Msg>) {

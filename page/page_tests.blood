@@ -316,3 +316,15 @@ test "a component opens with all of its stories, and the settings reach each" {
     t.emit_route("/?story=button/primary&theme=dark")
     assert !t.render_html().contains("id=\"whole\"")
 }
+
+test "stories in a folder appear under their group title" {
+    let grouped = r#"[{"id":"button","title":"Button","file":"stories/button.blood","controls":[],"stories":[{"id":"button/primary","title":"Primary","about":"","line":1}]},{"id":"charts/line_chart","title":"Line chart","file":"stories/charts/line_chart.blood","controls":[],"stories":[{"id":"charts/line_chart/lines","title":"Lines","about":"","line":1}]}]"#
+    let t = web.TestApp.new(app(), "{\"host\":\"127.0.0.1\",\"port\":\":4871\"}", web.Env { path: "/", query: "", dark: false, now_ms: 5 })?
+    t.emit_event("server", .Event { id: "", name: "message", data: "{\"name\":\"shop\",\"building\":false,\"ready\":true,\"components\":$grouped}" })
+    let html = t.render_html()
+    let nav = html.split("<nav")[1]
+    assert nav.contains("<p class=\"group\">Charts</p>")
+    assert nav.split("Button")[1].contains("Charts")
+    t.send(.Find("primary"))
+    assert !t.render_html().contains("<p class=\"group\">Charts</p>")
+}
