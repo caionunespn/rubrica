@@ -5,6 +5,7 @@ Until 1.0, a minor version can change how stories are written.
 ## Unreleased
 
 - Stories in a folder, such as `stories/charts/`, have the name of the folder above them in the list.
+- It works with the `main` branch of Blood Native of 1 January 2027, where a question has a color scheme.
 
 ## 0.1.0 (31 December 2026)
 

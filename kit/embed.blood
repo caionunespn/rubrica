@@ -60,6 +60,7 @@ priv fn trade<A, B>(mut a: native.View<A>, mut b: native.View<B>) {
     std.mem.swap(mut a.slides, mut b.slides)
     std.mem.swap(mut a.drags, mut b.drags)
     std.mem.swap(mut a.pull, mut b.pull)
+    std.mem.swap(mut a.preview, mut b.preview)
     std.mem.swap(mut a.bar, mut b.bar)
     std.mem.swap(mut a.top_bar, mut b.top_bar)
     std.mem.swap(mut a.names, mut b.names)
@@ -80,10 +81,10 @@ pub fn forward<P, C>(mut out: native.Cmds<P>, inner: native.Cmds<C>, wrap: |C| -
     for x in inner.list {
         if x is .Send { msg } { out.list.push(.Send { msg: wrap(msg) }) }
         if x is .After { ms, msg } { out.list.push(.After { ms, msg: wrap(msg) }) }
-        if x is .Ask { title, message, choices } {
+        if x is .Ask { title, message, scheme, choices } {
             let all: Vec<native.Choice<P>> = []
             for q in choices { all.push(native.Choice<P> { label: q.label.clone(), msg: wrap(q.msg), danger: q.danger, cancel: q.cancel }) }
-            out.list.push(.Ask { title: title.clone(), message: message.clone(), choices: move all })
+            out.list.push(.Ask { title: title.clone(), message: message.clone(), scheme: scheme.clone(), choices: move all })
         }
         if without_message<P, C>(x) is .Some(same) { out.list.push(same) }
     }
@@ -93,6 +94,7 @@ priv fn without_message<P, C>(x: native.Cmd<C>) -> Option<native.Cmd<P>> {
     match x {
         .Send { .. } | .After { .. } | .Ask { .. } => .None
         .Focus { id } => .Some(.Focus { id })
+        .SelectText { id, start, end } => .Some(.SelectText { id, start, end })
         .Blur => .Some(.Blur)
         .ScrollTo { id, x, y, animated, row } => .Some(.ScrollTo { id, x, y, animated, row })
         .Return { spot } => .Some(.Return { spot: spot.clone() })
